@@ -52,6 +52,7 @@
     "planwright@planwright": true
   },
   "alwaysThinkingEnabled": true,
+  "idleCompaction": false,
   "outputStyle": "compact",
   "statusLine": {
     "type": "command",
