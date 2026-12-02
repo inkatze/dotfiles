@@ -8,6 +8,6 @@ reviews:
 
   ignore:
     # Generated output only; test code (scripts/*-test.sh and the like) stays
-    # reviewed. Add fixture or lockfile globs when such files are tracked.
+    # reviewed.
     files:
       - "specs/metrics-baseline/snapshots/*.age"
