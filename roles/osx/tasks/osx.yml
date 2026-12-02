@@ -28,7 +28,7 @@
   with_items: "{{ osx_defaults }}"
   vars:
     osx_stored_type: >-
-      {{ (osx_defaults_stored.results | default([])
+      {{ ((osx_defaults_stored | default({})).results | default([])
       | selectattr('item.domain', 'equalto', item.domain)
       | selectattr('item.key', 'equalto', item.key)
       | map(attribute='stdout') | first | default(''))

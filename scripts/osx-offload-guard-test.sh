@@ -203,7 +203,9 @@ try:
         results = [{"item": d, "stdout": o} for d, o in decoys]
         if stdout is not None:
             results.append({"item": mine, "stdout": stdout})
-        ctx = {"item": item, "osx_defaults_stored": {"results": results}}
+        ctx = {"item": item}
+        if stdout != "unregistered":
+            ctx["osx_defaults_stored"] = {"results": results}
         st = jenv.from_string(stored_expr).render(**ctx)
         return jenv.from_string(type_expr).render(osx_stored_type=st, **ctx)
     as_int = dict(entry, type="int")
@@ -211,6 +213,7 @@ try:
         ("a Mac storing an integer is sent int", ("Type is integer",), "int"),
         ("a Mac storing a float is sent float where int is declared", ("Type is float", as_int), "float"),
         ("a Mac storing an integer is sent int where int is declared", ("Type is integer", as_int), "int"),
+        ("a skipped probe (resumed at the apply task) is sent the declared float", ("unregistered",), "float"),
         ("an unset key is sent the declared float", ("",), "float"),
         ("an unread key is sent the declared float", (None,), "float"),
         ("an unlisted stored type is sent the declared float", ("Type is string",), "float"),
