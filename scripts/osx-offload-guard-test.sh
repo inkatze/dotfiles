@@ -178,7 +178,11 @@ if len(osx_inc) == 1 and any(w.strip() == "inventory_hostname not in osx_offload
 else:
     ko("include osx.yml: not skipped on the offload host")
 with open(f"{tasks_dir}/../defaults/main.yml") as f:
-    entry = next(e for e in yaml.safe_load(f)["osx_defaults"] if (e["domain"], e["key"]) == ("com.apple.screensaver", "askForPasswordDelay"))
+    entry = next((e for e in yaml.safe_load(f)["osx_defaults"] if (e.get("domain"), e.get("key")) == ("com.apple.screensaver", "askForPasswordDelay")), None)
+if entry is None:
+    ko("askForPasswordDelay is not declared in osx_defaults")
+    print(f"\nosx-offload-guard: {passed} passed, {failed} failed")
+    sys.exit(1)
 ok("askForPasswordDelay defaults to float, as the offload host stores it") if entry["type"] == "float" else ko("askForPasswordDelay is not declared float")
 ok("askForPasswordDelay accepts int and float") if sorted(entry.get("accept_types", [])) == ["float", "int"] else ko("askForPasswordDelay does not accept both int and float")
 # The type the apply task sends is run, not only read, with StrictUndefined as
@@ -212,6 +216,7 @@ try:
         ("an unlisted stored type is sent the declared float", ("Type is string",), "float"),
         ("another key's result is never used", ("", entry, [(other, "Type is integer")]), "float"),
         ("its own result is found after another key's", ("Type is integer", entry, [(other, "Type is float")]), "int"),
+        ("the same key under another domain is never used", ("", entry, [({"domain": "other.domain", "key": entry["key"]}, "Type is integer")]), "float"),
         ("an entry without accept_types is sent its declared type", ("Type is integer", {k: v for k, v in entry.items() if k != "accept_types"}), "float"),
         ("an entry accepting only float ignores a stored int", ("Type is integer", dict(entry, accept_types=["float"])), "float"),
     ):
@@ -228,7 +233,7 @@ if argv[:4] == ["defaults", "read-type", "{{ item.domain }}", "{{ item.key }}"] 
     ok("the stored type is read with defaults read-type for item.domain and item.key, read-only, even in check mode, and an unset key does not fail the play")
 else:
     ko("no read-only defaults read-type task (failed_when false, check_mode false) registers osx_defaults_stored")
-ok("the loop reads only the entries that accept_types") if "accept_types" in str(probe.get("with_items", "")) else ko("the read loop is not limited to entries with accept_types")
+ok("the loop reads only the entries that accept_types") if "selectattr('accept_types', 'defined')" in str(probe.get("with_items", "")) else ko("the read loop is not limited to entries with accept_types")
 ok("the stored type is read before the apply task") if probe_i is not None and apply_i is not None and probe_i < apply_i else ko("the read does not come before the apply task")
 
 print("4. the GitHub MCP sync never runs on the offload host")
