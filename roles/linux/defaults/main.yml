@@ -24,6 +24,7 @@ linux_apt_packages:
   - make
   - ripgrep
   - silversearcher-ag  # ships /usr/bin/ag, used by FZF_DEFAULT_COMMAND
+  - socat  # with bubblewrap, lets Claude Code's sandbox run on Linux
   - tree
   - unzip
   - vim-tiny  # ships /usr/bin/vi, which EDITOR and git's core.editor name
