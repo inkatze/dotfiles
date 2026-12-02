@@ -3,7 +3,7 @@
 version: 1
 
 reviews:
-  # Review a PR on request, not on every push: cubic meters by lines reviewed.
+  # cubic meters by lines reviewed.
   incremental_commits: false
 
   ignore:
