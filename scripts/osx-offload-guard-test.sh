@@ -14,7 +14,7 @@
 #   keep running on the offload host, which never writes Homebrew. The includes
 #   themselves stay unguarded, for the same reason.
 # - The GitHub MCP sync and the desktop defaults (osx.yml) are skipped on the
-#   offload host, and the screensaver delay is declared float.
+#   offload host, and the screensaver delay takes whichever of int and float the Mac stores.
 # - Git auto-gc is turned off in the work account by offload-git.yml, which is
 #   included only on the offload hosts and never writes through a symlink.
 
@@ -179,10 +179,39 @@ else:
     ko("include osx.yml: not skipped on the offload host")
 with open(f"{tasks_dir}/../defaults/main.yml") as f:
     declared = {(e["domain"], e["key"]): e["type"] for e in yaml.safe_load(f)["osx_defaults"]}
-if declared.get(("com.apple.screensaver", "askForPasswordDelay")) == "float":
-    ok("askForPasswordDelay is declared float, as macOS stores it")
+entry = next(e for e in yaml.safe_load(open(f"{tasks_dir}/../defaults/main.yml"))["osx_defaults"] if (e["domain"], e["key"]) == ("com.apple.screensaver", "askForPasswordDelay"))
+ok("askForPasswordDelay defaults to float, as the offload host stores it") if entry["type"] == "float" else ko("askForPasswordDelay is not declared float")
+ok("askForPasswordDelay accepts int and float") if sorted(entry.get("accept_types", [])) == ["float", "int"] else ko("askForPasswordDelay does not accept both int and float")
+# The type the apply task sends is run, not only read: a Mac storing an int must
+# get int, one storing a float must get float, and an unset key the declared type.
+osx = load("osx.yml")
+apply_t = next(t for t in osx if t.get("name") == "Applying OSX defaults")
+type_expr = apply_t["community.general.osx_defaults"]["type"]
+stored_expr = apply_t["vars"]["osx_stored_type"]
+try:
+    import jinja2
+    jenv = jinja2.Environment()
+    def sent(stdout):
+        results = [] if stdout is None else [{"item": {"domain": entry["domain"], "key": entry["key"]}, "stdout": stdout}]
+        ctx = {"item": entry, "osx_defaults_stored": {"results": results}}
+        st = jenv.from_string(stored_expr).render(**ctx).strip()
+        return jenv.from_string(type_expr).render(osx_stored_type=st, **ctx)
+    for label, stdout, want in (
+        ("a Mac storing an integer is sent int", "Type is integer", "int"),
+        ("a Mac storing a float is sent float", "Type is float", "float"),
+        ("an unset key is sent the declared float", "", "float"),
+        ("an unread key is sent the declared float", None, "float"),
+        ("an unlisted stored type is sent the declared float", "Type is string", "float"),
+    ):
+        got = sent(stdout)
+        ok(label) if got == want else ko(f"{label}: got {got!r}")
+except ImportError:
+    ko("jinja2 is required to run the type expression, and ansible brings it wherever the role runs")
+probe = next((t for t in osx if t.get("register") == "osx_defaults_stored"), None)
+if probe and arg(probe, "ansible.builtin.command", "argv")[:2] == ["defaults", "read-type"] and probe.get("changed_when") is False and probe.get("check_mode") is False and not probe.get("become"):
+    ok("the stored type is read with defaults read-type, read-only, even in check mode")
 else:
-    ko("askForPasswordDelay is not declared float")
+    ko("no read-only defaults read-type task registers osx_defaults_stored")
 
 print("4. the GitHub MCP sync never runs on the offload host")
 for name in ("homebrew.yml", "upgrade.yml"):

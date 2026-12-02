@@ -119,6 +119,7 @@ osx_defaults:
     key: askForPasswordDelay
     type: float
     value: 0
+    accept_types: [int, float]
 
   # Section: Finder ->>2
   # -------------------------------------------------------------------------
