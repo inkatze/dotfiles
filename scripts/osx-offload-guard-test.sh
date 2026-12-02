@@ -221,6 +221,8 @@ try:
         ("its own result is found after another key's", ("Type is integer", entry, [(other, "Type is float")]), "int"),
         ("the same key under another domain is never used", ("", entry, [({"domain": "other.domain", "key": entry["key"]}, "Type is integer")]), "float"),
         ("an entry without accept_types is sent its declared type", ("Type is integer", {k: v for k, v in entry.items() if k != "accept_types"}), "float"),
+        ("an empty accept_types is sent the declared type", ("Type is integer", dict(entry, accept_types=None)), "float"),
+        ("a scalar accept_types is sent the declared type", ("Type is integer", dict(entry, accept_types="int")), "float"),
         ("an entry accepting only float ignores a stored int", ("Type is integer", dict(entry, accept_types=["float"])), "float"),
     ):
         try:

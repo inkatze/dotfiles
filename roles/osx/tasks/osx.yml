@@ -23,7 +23,7 @@
   community.general.osx_defaults:
     domain: "{{ item.domain }}"
     key: "{{ item.key }}"
-    type: "{{ osx_stored_type if osx_stored_type in (item.accept_types | default([])) else item.type }}"
+    type: "{{ osx_stored_type if osx_stored_type in (item.accept_types | default([], true) | list) else item.type }}"
     value: "{{ item.value }}"
   with_items: "{{ osx_defaults }}"
   vars:
