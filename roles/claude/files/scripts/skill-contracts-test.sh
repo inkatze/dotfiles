@@ -1101,7 +1101,7 @@ expect_fail workflow-bullet-no-pointer \
   "perl -0pi -e 's/(### Review Workflows\\n\\n)/\$1- \`\\/panel-review\`: reviews my branch.\\n/' $GLOBAL_MD" "names no skill file or planwright skill"
 expect_fail hard-invariants-dropped \
   "perl -0pi -e 's/\\*\\*Hard invariants\\.\\*\\* //' $GLOBAL_MD" "hard-invariants paragraph"
-expect_fail merge-opening-reverted \
+expect_fail merge-opening-weakened \
   "perl -0pi -e 's/Never merge outside the automatic merge\\s+classes/Never auto-merge outside the merge classes/' $GLOBAL_MD" "Never merge outside the automatic merge classes"
 expect_fail other-merges-clause-dropped \
   "perl -0pi -e 's/every other merge\\s+is\\s+mine, and //' $GLOBAL_MD" "every other merge is mine"
