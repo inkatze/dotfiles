@@ -662,6 +662,7 @@ if [ -n "$global_ok" ]; then
   done <<< "$wf"
   require_normalized "$GLOBAL_MD" "hard-invariants paragraph" \
     "**Hard invariants.** Never merge outside the automatic merge classes and phases I have enabled for a repository" \
+    "(my hub's phased auto-merge rule);" \
     "every other merge is mine" \
     "a spec PR or a PR carrying a sign-off item is always mine." \
     "planwright executes only signed-off specs, \`Ready\` or \`Active\`, with no bypass flag." \

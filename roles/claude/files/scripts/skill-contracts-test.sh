@@ -1103,6 +1103,8 @@ expect_fail hard-invariants-dropped \
   "perl -0pi -e 's/\\*\\*Hard invariants\\.\\*\\* //' $GLOBAL_MD" "hard-invariants paragraph"
 expect_fail merge-opening-weakened \
   "perl -0pi -e 's/Never merge outside the automatic merge\\s+classes/Never auto-merge outside the merge classes/' $GLOBAL_MD" "Never merge outside the automatic merge classes"
+expect_fail merge-rule-source-dropped \
+  "perl -0pi -e 's/ \\(my hub.s phased auto-merge rule\\);/;/' $GLOBAL_MD" "(my hub's phased auto-merge rule);"
 expect_fail other-merges-clause-dropped \
   "perl -0pi -e 's/every other merge\\s+is\\s+mine, and //' $GLOBAL_MD" "every other merge is mine"
 expect_fail always-mine-clause-weakened \
