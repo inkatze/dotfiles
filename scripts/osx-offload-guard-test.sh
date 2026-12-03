@@ -14,7 +14,7 @@
 #   keep running on the offload host, which never writes Homebrew. The includes
 #   themselves stay unguarded, for the same reason.
 # - The GitHub MCP sync and the desktop defaults (osx.yml) are skipped on the
-#   offload host, and the screensaver delay is declared float.
+#   offload host, and the screensaver delay takes whichever of int and float the Mac stores.
 # - Git auto-gc is turned off in the work account by offload-git.yml, which is
 #   included only on the offload hosts and never writes through a symlink.
 
@@ -178,11 +178,68 @@ if len(osx_inc) == 1 and any(w.strip() == "inventory_hostname not in osx_offload
 else:
     ko("include osx.yml: not skipped on the offload host")
 with open(f"{tasks_dir}/../defaults/main.yml") as f:
-    declared = {(e["domain"], e["key"]): e["type"] for e in yaml.safe_load(f)["osx_defaults"]}
-if declared.get(("com.apple.screensaver", "askForPasswordDelay")) == "float":
-    ok("askForPasswordDelay is declared float, as macOS stores it")
+    entry = next((e for e in yaml.safe_load(f)["osx_defaults"] if (e.get("domain"), e.get("key")) == ("com.apple.screensaver", "askForPasswordDelay")), None)
+if entry is None:
+    ko("askForPasswordDelay is not declared in osx_defaults")
+    print(f"\nosx-offload-guard: {passed} passed, {failed} failed")
+    sys.exit(1)
+ok("askForPasswordDelay defaults to float, as the offload host stores it") if entry["type"] == "float" else ko("askForPasswordDelay is not declared float")
+ok("askForPasswordDelay accepts int and float") if sorted(entry.get("accept_types", [])) == ["float", "int"] else ko("askForPasswordDelay does not accept both int and float")
+# The type the apply task sends is run, not only read, with StrictUndefined as
+# Ansible does: a Mac storing an int must get int even where float is declared,
+# and the lookup must pick its own entry among several results.
+osx = load("osx.yml")
+apply_t = next((t for t in osx if t.get("name") == "Applying OSX defaults"), {})
+type_expr = apply_t.get("community.general.osx_defaults", {}).get("type", "")
+stored_expr = apply_t.get("vars", {}).get("osx_stored_type", "")
+probe_i = next((i for i, t in enumerate(osx) if t.get("register") == "osx_defaults_stored"), None)
+apply_i = osx.index(apply_t) if apply_t else None
+try:
+    import jinja2
+    jenv = jinja2.Environment(undefined=jinja2.StrictUndefined)
+    other = {"domain": entry["domain"], "key": "otherKey"}
+    mine = {"domain": entry["domain"], "key": entry["key"]}
+    def sent(stdout, item=entry, decoys=()):
+        results = [{"item": d, "stdout": o} for d, o in decoys]
+        if stdout is not None:
+            results.append({"item": mine, "stdout": stdout})
+        ctx = {"item": item}
+        if stdout != "unregistered":
+            ctx["osx_defaults_stored"] = {"results": results}
+        st = jenv.from_string(stored_expr).render(**ctx)
+        return jenv.from_string(type_expr).render(osx_stored_type=st, **ctx)
+    as_int = dict(entry, type="int")
+    for label, args, want in (
+        ("a Mac storing an integer is sent int", ("Type is integer",), "int"),
+        ("a Mac storing a float is sent float where int is declared", ("Type is float", as_int), "float"),
+        ("a Mac storing an integer is sent int where int is declared", ("Type is integer", as_int), "int"),
+        ("a skipped probe (resumed at the apply task) is sent the declared float", ("unregistered",), "float"),
+        ("an unset key is sent the declared float", ("",), "float"),
+        ("an unread key is sent the declared float", (None,), "float"),
+        ("an unlisted stored type is sent the declared float", ("Type is string",), "float"),
+        ("another key's result is never used", ("", entry, [(other, "Type is integer")]), "float"),
+        ("its own result is found after another key's", ("Type is integer", entry, [(other, "Type is float")]), "int"),
+        ("the same key under another domain is never used", ("", entry, [({"domain": "other.domain", "key": entry["key"]}, "Type is integer")]), "float"),
+        ("an entry without accept_types is sent its declared type", ("Type is integer", {k: v for k, v in entry.items() if k != "accept_types"}), "float"),
+        ("an empty accept_types is sent the declared type", ("Type is integer", dict(entry, accept_types=None)), "float"),
+        ("a scalar accept_types is sent the declared type", ("Type is integer", dict(entry, accept_types="int")), "float"),
+        ("an entry accepting only float ignores a stored int", ("Type is integer", dict(entry, accept_types=["float"])), "float"),
+    ):
+        try:
+            got = sent(*args)
+        except Exception as e:
+            got = repr(e)
+        ok(label) if got == want else ko(f"{label}: got {got!r}")
+except ImportError:
+    ko("jinja2 is required to run the type expression, and ansible brings it wherever the role runs")
+probe = osx[probe_i] if probe_i is not None else {}
+argv = arg(probe, "ansible.builtin.command", "argv") or []
+if argv[:4] == ["defaults", "read-type", "{{ item.domain }}", "{{ item.key }}"] and probe.get("changed_when") is False and probe.get("check_mode") is False and probe.get("failed_when") is False and not probe.get("become"):
+    ok("the stored type is read with defaults read-type for item.domain and item.key, read-only, even in check mode, and an unset key does not fail the play")
 else:
-    ko("askForPasswordDelay is not declared float")
+    ko("no read-only defaults read-type task (failed_when false, check_mode false) registers osx_defaults_stored")
+ok("the loop reads only the entries that accept_types") if "selectattr('accept_types', 'defined')" in str(probe.get("with_items", "")) else ko("the read loop is not limited to entries with accept_types")
+ok("the stored type is read before the apply task") if probe_i is not None and apply_i is not None and probe_i < apply_i else ko("the read does not come before the apply task")
 
 print("4. the GitHub MCP sync never runs on the offload host")
 for name in ("homebrew.yml", "upgrade.yml"):

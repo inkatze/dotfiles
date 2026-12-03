@@ -6,13 +6,33 @@
   changed_when: false
   tags: [osx]
 
+# macOS stores some values as int on one Mac and float on another, and the
+# module refuses a declared type that differs from the stored one. An entry
+# listing accept_types keeps the stored type when it is one of those.
+- name: Reading the stored type of the entries that accept either
+  ansible.builtin.command:
+    argv: [defaults, read-type, "{{ item.domain }}", "{{ item.key }}"]
+  with_items: "{{ osx_defaults | selectattr('accept_types', 'defined') | list }}"
+  register: osx_defaults_stored
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  tags: [osx]
+
 - name: Applying OSX defaults
   community.general.osx_defaults:
     domain: "{{ item.domain }}"
     key: "{{ item.key }}"
-    type: "{{ item.type }}"
+    type: "{{ osx_stored_type if osx_stored_type in (item.accept_types | default([], true) | list) else item.type }}"
     value: "{{ item.value }}"
   with_items: "{{ osx_defaults }}"
+  vars:
+    osx_stored_type: >-
+      {{ ((osx_defaults_stored | default({})).results | default([])
+      | selectattr('item.domain', 'equalto', item.domain)
+      | selectattr('item.key', 'equalto', item.key)
+      | map(attribute='stdout') | first | default(''))
+      | replace('Type is ', '') | replace('integer', 'int') | trim }}
   tags: [osx]
 
 # Idempotency is broken :(
