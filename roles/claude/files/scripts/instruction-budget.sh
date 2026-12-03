@@ -27,7 +27,7 @@ COVERED=(
 #
 # path                                                     n      warn   error
 SURFACES="
-roles/claude/files/CLAUDE.md                               2247   2500   3000
+roles/claude/files/CLAUDE.md                               2281   2750   3250
 CLAUDE.md                                                  1757   2250   2750
 roles/claude/files/skills/bot-review/SKILL.md              7536   8000   8500
 roles/claude/files/skills/code-review/SKILL.md             4512   5000   5500

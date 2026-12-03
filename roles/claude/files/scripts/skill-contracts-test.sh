@@ -1101,6 +1101,8 @@ expect_fail workflow-bullet-no-pointer \
   "perl -0pi -e 's/(### Review Workflows\\n\\n)/\$1- \`\\/panel-review\`: reviews my branch.\\n/' $GLOBAL_MD" "names no skill file or planwright skill"
 expect_fail hard-invariants-dropped \
   "perl -0pi -e 's/\\*\\*Hard invariants\\.\\*\\* //' $GLOBAL_MD" "hard-invariants paragraph"
+expect_fail always-mine-merges-dropped \
+  "perl -0pi -e 's/a spec PR or a PR carrying a sign-off item\\s+is\\s+always mine/a spec PR may auto-merge/' $GLOBAL_MD" "hard-invariants paragraph"
 expect_fail review-sequence-claim-global \
   "printf '\\n\`/panel-review --nested\` fits planwright.s review_sequence.\\n' >> $GLOBAL_MD" "forbidden retired review_sequence knob"
 
