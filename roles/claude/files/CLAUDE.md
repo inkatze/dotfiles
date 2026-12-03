@@ -222,7 +222,10 @@ are in `~/.claude/skills/review-shared/slack.md`.
   `/resume`, `/tower` and the rest); its `README.md` and `doctrine/` describe
   each.
 
-**Hard invariants.** Never auto-merge: merging is mine. planwright executes
+**Hard invariants.** Never merge outside the automatic merge classes and
+phases I have enabled for a repository (my hub's phased auto-merge rule);
+every other merge is mine, and a spec PR or a PR carrying a sign-off item is
+always mine. planwright executes
 only signed-off specs, `Ready` or `Active`, with no bypass flag. Never
 auto-chain `/orchestrate` into `/spec-kickoff`. Never publish a history
 rewrite outside the scope Git Conventions gives it, and never push to a
