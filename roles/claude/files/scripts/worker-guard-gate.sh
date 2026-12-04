@@ -63,6 +63,10 @@ scratch_segment_ok() {
   case ${f#"$sr"/} in mise | mise/* | .git | .git/* | */.git | */.git/* | .claude | .claude/* | */.claude | */.claude/*) return 1 ;; esac
   d=${f%/*}
   [ "$(cd -P -- "$d" 2>/dev/null && pwd -P)" = "$d" ] || return 1
+  while [ "$d" != "$sr" ]; do
+    [ -d "$d" ] && [ ! -L "$d" ] && [ -O "$d" ] || return 1
+    d=${d%/*}
+  done
   [ -f "$f" ] && [ ! -L "$f" ] && [ -O "$f" ] || return 1
   return 0
 }
