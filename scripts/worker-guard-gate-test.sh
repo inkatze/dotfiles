@@ -86,6 +86,16 @@ check guard "; separator" "sh $scratch/a.sh; sh $scratch/a.sh"
 check guard "sh -c" "sh -c $scratch/a.sh"
 check guard "redirect to a file" "sh $scratch/a.sh > $scratch/out"
 check guard "missing file" "sh $scratch/nope.sh"
+check guard "&& without spaces" "sh $scratch/a.sh&&sh $scratch/a.sh"
+check guard "head with a pipe chain" "sh $scratch/a.sh | head -3 | head -2"
+
+# A payload that is not JSON falls through to the guard.
+out=$(printf 'not json' |
+    env HOME="$home" TMPDIR="$scratch" PLANWRIGHT_WORKER_HANDLE=w         PLANWRIGHT_WORKER_SESSION_RECORD="$record" "$gate")
+case $out in
+    *GUARD-REACHED*) passed=$((passed + 1)); echo "  ok: malformed payload" ;;
+    *) failed=$((failed + 1)); echo "  FAIL: malformed payload, output: $out" ;;
+esac
 
 # Outside a worker: exits 0 with no output.
 out=$(jq -cn --arg c "sh $scratch/a.sh" '{tool_name:"Bash",tool_input:{command:$c}}' |

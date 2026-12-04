@@ -73,9 +73,9 @@ scratch_run_ok() {
   local tool cmd sr body seg
   local re_view='^(.*[^ ]) *\| *(tail|head) +(-n +[0-9]+|-[0-9]+)$'
   command -v jq >/dev/null 2>&1 || return 1
-  tool=$(jq -r '.tool_name // empty' <<<"$payload") || return 1
+  tool=$(jq -r '.tool_name // empty' <<<"$payload" 2>/dev/null) || return 1
   [ "$tool" = Bash ] || return 1
-  cmd=$(jq -r '.tool_input.command // empty' <<<"$payload") || return 1
+  cmd=$(jq -r '.tool_input.command // empty' <<<"$payload" 2>/dev/null) || return 1
   [ -n "$cmd" ] || return 1
   case $cmd in *[!A-Za-z0-9\ ._/:=+,@%\|\&\>-]*) return 1 ;; esac
   sr=$(scratch_root_ok) || return 1

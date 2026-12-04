@@ -33,7 +33,7 @@ gate and the exec-time plugin resolution.
 
 It also approves one extra shape itself: running a script from the worker's
 own scratch folder (`sh`, `bash` or `python3`, optionally chained with `&&` or
-ending in `2>&1 | tail -N`), checked against the launcher-written session
+ending in `2>&1 | tail -N` or `head -N`), checked against the launcher-written session
 record. planwright's guard never runs a scratch file, so this is the
 operator's choice; the risk is that a scratch script's contents are not
 inspected. `scripts/worker-guard-gate-test.sh` covers it.
