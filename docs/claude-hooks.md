@@ -31,6 +31,13 @@ and delegates to planwright's `worker-command-guard.sh`, which auto-approves
 the routine commands a dispatched fleet worker runs. Its header covers the env
 gate and the exec-time plugin resolution.
 
+It also approves one extra shape itself: running a script from the worker's
+own scratch folder (`sh`, `bash` or `python3`, optionally chained with `&&` or
+ending in `2>&1 | tail -N`), checked against the launcher-written session
+record. planwright's guard never runs a scratch file, so this is the
+operator's choice; the risk is that a scratch script's contents are not
+inspected. `scripts/worker-guard-gate-test.sh` covers it.
+
 It is user-scope on purpose: the script exits 0 immediately unless
 `PLANWRIGHT_WORKER_HANDLE` is set, so an interactive or tower session gets no
 widened permissions. It used to sit in a per-project, gitignored

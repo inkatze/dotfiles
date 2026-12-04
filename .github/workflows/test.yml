@@ -96,6 +96,10 @@ jobs:
         timeout-minutes: 5
         run: scripts/runner-gate-test.sh
 
+      - name: Run the worker guard gate suite
+        timeout-minutes: 5
+        run: scripts/worker-guard-gate-test.sh
+
       - name: Run the runner start suite
         timeout-minutes: 5
         run: scripts/runner-start-test.sh
