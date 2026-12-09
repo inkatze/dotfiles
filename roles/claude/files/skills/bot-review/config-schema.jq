@@ -88,13 +88,6 @@ def _rendered_value_errors($p):
              or (.gating_checks | map(type == "string" and . != "") | all | not))
       then "\($p).gating_checks: must be an array of non-empty strings" else empty end );
 
-def _missing_required($p):
-  . as $e
-  | required_hosted[] as $k
-  | select(($e[$k] // "") == "")
-  | select($k != "reviewed_head_regex" or (($e.reviewed_head_check // "") == ""))
-  | "\($p): missing required field \($k)";
-
 # Each override is checked as the entry it produces, so a method one
 # repository takes still finds the fields it needs.
 def _repos_errors($p):
@@ -111,10 +104,15 @@ def _repos_errors($p):
           then "\($rp): must be an object naming the fields it replaces"
           elif ($o | keys - repo_override_fields | length) > 0
           then ($o | keys - repo_override_fields)[] | "\($rp): cannot replace \(.)"
+          elif [$o[] | select(. == "" or . == null)] | length > 0
+          then $o | to_entries[] | select(.value == "" or .value == null)
+            | "\($rp).\(.key): empty; an override replaces a field, it cannot clear one"
           else
-            ( $o | to_entries[] | select(.value == "" or .value == null)
-              | "\($rp).\(.key): empty; an override replaces a field, it cannot clear one" ),
-            ( $e | del(.repos) + $o | _missing_required($rp), _rendered_value_errors($rp) )
+            # Only what the override breaks: the entry's own errors are already
+            # reported against the entry.
+            ([$e | del(.repos) | _rendered_value_errors("")]) as $own
+            | ([$e | del(.repos) + $o | _rendered_value_errors("")] - $own)[]
+            | "\($rp)\(.)"
           end )
     end;
 
@@ -143,7 +141,10 @@ def _entry_errors($name; $mode):
             (if has("cli") then empty
              else "\($p): carries neither hosted mechanics nor a cli block" end)
           else
-            _missing_required($p),
+            ( required_hosted[] as $k
+              | select(($e[$k] // "") == "")
+              | select($k != "reviewed_head_regex" or (($e.reviewed_head_check // "") == ""))
+              | "\($p): missing required field \($k)" ),
             ( if $mode == "rendered" then _rendered_value_errors($p), _repos_errors($p)
               else _template_value_errors($p) end )
           end ),

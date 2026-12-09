@@ -679,6 +679,15 @@ schema_says "an override of who the bot is" '.reviewers.pr_agent.repos = {"acme/
 schema_says "an override of an unknown field" '.reviewers.pr_agent.repos = {"acme/widgets": {"colour": "x"}}' "reviewers.pr_agent.repos.acme/widgets: cannot replace colour"
 schema_says "an override that clears a field" '.reviewers.pr_agent.repos = {"acme/widgets": {"request_notes": ""}}' "reviewers.pr_agent.repos.acme/widgets.request_notes: empty"
 schema_says "an override with an unknown method" '.reviewers.pr_agent.repos = {"acme/widgets": {"rerequest": {"method": "pigeon"}}}' "reviewers.pr_agent.repos.acme/widgets.rerequest.method: must be one of"
+got="$(jq -r -L "$schema_dir" 'include "config-schema"; .reviewers.pr_agent.body_marker_regex = "(" | .reviewers.pr_agent.repos = {"acme/widgets": {"request_notes": "x"}} | review_config_errors' <<<"$valid")"
+[ "$got" = "reviewers.pr_agent.body_marker_regex: does not compile as a regex" ] \
+  && ok "an entry's own error is reported once, never against an override" \
+  || ko "an entry's own error is reported once, never against an override: $got"
+got="$(jq -r -L "$schema_dir" 'include "config-schema"; .reviewers.pr_agent.repos = {"acme/widgets": {"rerequest": null}} | review_config_errors' <<<"$valid")"
+[ "$got" = "reviewers.pr_agent.repos.acme/widgets.rerequest: empty; an override replaces a field, it cannot clear one" ] \
+  && ok "a cleared override field is named once" || ko "a cleared override field is named once: $got"
+got="$(jq -r -L "$schema_dir" 'include "config-schema"; .reviewers.pr_agent.opt_in_label = "bot-review" | .reviewers.pr_agent.repos = {"acme/widgets": {"rerequest": {"method": "label"}}} | review_config_errors' <<<"$valid")"
+[ -z "$got" ] && ok "an override is checked with the entry's own fields" || ko "an override is checked with the entry's own fields: $got"
 # for_repo <owner/repo> <jq filter over the entry that repository reads>
 for_repo() {
   jq -c -L "$schema_dir" --argjson o "$label_override" --arg repo "$1" \
