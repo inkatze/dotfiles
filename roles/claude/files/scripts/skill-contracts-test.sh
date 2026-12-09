@@ -764,6 +764,8 @@ expect_fail bot-review-pending-review-clause \
   'swap_fixed "within the same window; it never stands for a review" "within the same window" "$(md bot-review)"' "check-run head rules"
 expect_fail bot-review-surfaces-command-drift \
   'swap_fixed "issue_comments: (\$ic | add // [])" "issue_comments: (\$ic | add)" "$(md bot-review)"' "surfaces command"
+expect_fail bot-review-per-repository-read-drift \
+  'swap_fixed "reviewer_for_repo(\$name; \$repo)" "reviewer_for_repo(\$repo; \$name)" "$(md bot-review)"' "per-repository read"
 PIN="**The ledger is never pruned automatically**" \
   expect_fail ledger-never-pruned-dropped 'drop_pin "$PIN" "$SHARED/state.md"' "decision-ledger sentence"
 expect_fail bot-review-state-link-dropped \
