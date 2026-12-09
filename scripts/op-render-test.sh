@@ -681,6 +681,10 @@ label_override='{"acme/widgets": {"rerequest": {"method": "label"}, "opt_in_labe
 schema_clean "a per-repository override is valid" ".reviewers.pr_agent.repos = $label_override"
 schema_clean "two repositories, each with its own override" '.reviewers.pr_agent.repos = {"acme/widgets": {"request_notes": "x"}, "acme/gadgets": {"request_notes": "y"}}'
 schema_clean "an override may turn a boolean off" '.reviewers.pr_agent.repos = {"acme/widgets": {"auto_opt_in": false}}'
+schema_clean "an override may set the draft setting and level hint" '.reviewers.pr_agent.draft_policy = "skips-drafts" | .reviewers.pr_agent.draft_setting = "x" | .reviewers.pr_agent.repos = {"acme/widgets": {"draft_setting": "y", "requirement_level_hint": "z"}}'
+for field in login_pattern body_marker_regex reviewed_head_regex build_id_regex opt_out_label gating_checks addressed_marker_format finding_key_regex; do
+  schema_says "an override of how the bot reads ($field)" ".reviewers.pr_agent.repos = {\"acme/widgets\": {\"$field\": \"x\"}}" "reviewers.pr_agent.repos.acme/widgets: cannot replace $field"
+done
 schema_says "overrides not an object" '.reviewers.pr_agent.repos = "acme/widgets"' "reviewers.pr_agent.repos: not an object"
 schema_says "an override key that is no repository" '.reviewers.pr_agent.repos = {"widgets": {"request_notes": "x"}}' 'reviewers.pr_agent.repos: "widgets" is no <owner>/<repo> key'
 for key in 'acme/widgets\n' '../..' 'acme/..' 'acme/.' 'a.b/widgets' 'acme/wid gets' 'acme/widgets/extra'; do
@@ -692,7 +696,6 @@ done
 schema_says "one repository named twice" '.reviewers.pr_agent.repos = {"acme/widgets": {"request_notes": "x"}, "Acme/Widgets": {"request_notes": "y"}}' "reviewers.pr_agent.repos: Acme/Widgets and acme/widgets name one repository"
 schema_says "an override that is no object" '.reviewers.pr_agent.repos = {"acme/widgets": "label"}' "reviewers.pr_agent.repos.acme/widgets: must be an object naming the fields it replaces"
 schema_says "an empty override" '.reviewers.pr_agent.repos = {"acme/widgets": {}}' "reviewers.pr_agent.repos.acme/widgets: must be an object naming the fields it replaces"
-schema_says "an override of who the bot is" '.reviewers.pr_agent.repos = {"acme/widgets": {"login_pattern": "x"}}' "reviewers.pr_agent.repos.acme/widgets: cannot replace login_pattern"
 schema_says "an override of an unknown field" '.reviewers.pr_agent.repos = {"acme/widgets": {"colour": "x"}}' "reviewers.pr_agent.repos.acme/widgets: cannot replace colour"
 schema_says "an override that clears a field" '.reviewers.pr_agent.repos = {"acme/widgets": {"request_notes": ""}}' "reviewers.pr_agent.repos.acme/widgets.request_notes: empty"
 schema_says "an override with an unknown method" '.reviewers.pr_agent.repos = {"acme/widgets": {"rerequest": {"method": "pigeon"}}}' "reviewers.pr_agent.repos.acme/widgets.rerequest.method: must be one of"
