@@ -682,7 +682,8 @@ schema_clean "a per-repository override is valid" ".reviewers.pr_agent.repos = $
 schema_clean "two repositories, each with its own override" '.reviewers.pr_agent.repos = {"acme/widgets": {"request_notes": "x"}, "acme/gadgets": {"request_notes": "y"}}'
 schema_clean "an override may turn a boolean off" '.reviewers.pr_agent.repos = {"acme/widgets": {"auto_opt_in": false}}'
 schema_clean "an override may set the draft setting and level hint" '.reviewers.pr_agent.draft_policy = "skips-drafts" | .reviewers.pr_agent.draft_setting = "x" | .reviewers.pr_agent.repos = {"acme/widgets": {"draft_setting": "y", "requirement_level_hint": "z"}}'
-for field in login_pattern body_marker_regex reviewed_head_regex build_id_regex opt_out_label gating_checks addressed_marker_format finding_key_regex; do
+for field in login_pattern body_marker_regex reviewed_head_regex build_id_regex opt_out_label gating_checks addressed_marker_format finding_key_regex \
+  reviewed_head_check repo_config_path reply_suffix feedback_reaction errored_review_regex quota_refusal_regex cli repos; do
   schema_says "an override of how the bot reads ($field)" ".reviewers.pr_agent.repos = {\"acme/widgets\": {\"$field\": \"x\"}}" "reviewers.pr_agent.repos.acme/widgets: cannot replace $field"
 done
 schema_says "overrides not an object" '.reviewers.pr_agent.repos = "acme/widgets"' "reviewers.pr_agent.repos: not an object"
@@ -769,6 +770,10 @@ read_refused() {
 }
 read_refused "an unknown reviewer name is refused" . nobody acme/widgets "no reviewer named nobody"
 read_refused "a config with no reviewers map is refused" '.reviewers = []' pr_agent acme/widgets "no reviewer named pr_agent"
+read_refused "an overrides map the renderer never checked is refused, not read as none" '.reviewers.pr_agent.repos = "x"' pr_agent acme/widgets "has no keys"
+[ "$(for_repo acme/widget '.rerequest.method')" = '"comment"' ] && [ "$(for_repo acme/widgets-two '.rerequest.method')" = '"comment"' ] \
+  && ok "an override applies to its own repository only, never one sharing a prefix" \
+  || ko "an override applies to its own repository only, never one sharing a prefix"
 for repo_arg in '' '<o>/<r>' 'https://github.com/acme/widgets' 'acme/' '/widgets' 'acme/widgets
 '; do
   read_refused "a repository argument of the wrong shape is refused ($repo_arg)" . pr_agent "$repo_arg" "is no <owner>/<repo>"
