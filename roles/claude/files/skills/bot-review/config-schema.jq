@@ -201,15 +201,22 @@ def review_template_errors:
 # The entry a PR in $repo (<owner>/<repo>) is read with: the named entry, each
 # field its override for that repository names replaced whole.
 # A $repo no override key could name (empty, a URL, an unfilled placeholder)
-# is refused, never read as a repository with no override.
+# is refused, never read as a repository with no override, and so is a map or
+# an override of a shape the renderer would have refused.
 def reviewer_for_repo($name; $repo):
   if ($repo | _is_repo | not)
   then error("\($repo | tojson) is no <owner>/<repo>")
   elif (.reviewers | type) != "object" or (.reviewers | has($name) | not)
   then error("no reviewer named \($name)")
   else .reviewers[$name]
-    | ( [(.repos // {}) | to_entries[]
-         | select((.key | ascii_downcase) == ($repo | ascii_downcase)) | .value]
-        | .[0] // {} ) as $override
-    | _with_override($override)
+    | if has("repos") and (.repos | type) != "object"
+      then error("\($name).repos: not an object")
+      else
+        [(.repos // {}) | to_entries[]
+         | select((.key | ascii_downcase) == ($repo | ascii_downcase)) | .value] as $matched
+        | if ($matched | length) == 0 then _with_override({})
+          elif ($matched[0] | type) != "object"
+          then error("\($name).repos: the override for \($repo) is not an object")
+          else _with_override($matched[0]) end
+      end
   end;
