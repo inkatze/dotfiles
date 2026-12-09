@@ -3,7 +3,7 @@
 # own version check, which every rendered JSON file shares), and
 # skill-contracts.sh runs review_template_errors over the committed template.
 # Each emits one message per violation; none means valid. reviewer_for_repo is
-# no check: /bot-review reads an entry through it at run time.
+# not a check: /bot-review reads an entry through it at run time.
 
 def required_hosted:
   ["login_pattern", "rerequest", "reviewed_head_regex", "build_id_regex",
@@ -120,8 +120,9 @@ def _repos_errors($p):
             then "\($rp): must be an object naming the fields it replaces"
             else
               ($o | keys - repo_override_fields) as $foreign
-              # The renderer drops an empty reference, so only a typed
-              # override can carry one, a rerequest's fields included.
+              # An empty plain reference renders as no field, so an empty
+              # value can only arrive inside the JSON-typed map, a nested
+              # rerequest field included.
               | ( [$o | del(.[$foreign[]]) | to_entries[] | select(.value == "" or .value == null) | .key]
                   + [$o.rerequest | objects | to_entries[] | select(.value == "" or .value == null) | "rerequest.\(.key)"]
                 ) as $cleared
