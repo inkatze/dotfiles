@@ -695,7 +695,8 @@ done
 for key in 'my-org/my.repo_1' 'mona-cat_octo/widgets'; do
   schema_clean "an override key GitHub can hold ($key)" ".reviewers.pr_agent.repos = {\"$key\": {\"request_notes\": \"x\"}}"
 done
-schema_says "one repository named twice" '.reviewers.pr_agent.repos = {"acme/widgets": {"request_notes": "x"}, "Acme/Widgets": {"request_notes": "y"}}' "reviewers.pr_agent.repos: Acme/Widgets and acme/widgets name one repository"
+schema_says "one repository named twice" '.reviewers.pr_agent.repos = {"acme/widgets": {"request_notes": "x"}, "Acme/Widgets": {"request_notes": "y"}}' 'reviewers.pr_agent.repos: "Acme/Widgets" and "acme/widgets" name one repository'
+schema_says "one repository named twice, a key holding a newline kept on one line" '.reviewers.pr_agent.repos = {"acme/widgets\n": {"request_notes": "x"}, "Acme/Widgets\n": {"request_notes": "y"}}' 'reviewers.pr_agent.repos: "Acme/Widgets\n" and "acme/widgets\n" name one repository'
 schema_says "an override that is no object" '.reviewers.pr_agent.repos = {"acme/widgets": "label"}' "reviewers.pr_agent.repos.acme/widgets: must be an object naming the fields it replaces"
 schema_says "an empty override" '.reviewers.pr_agent.repos = {"acme/widgets": {}}' "reviewers.pr_agent.repos.acme/widgets: must be an object naming the fields it replaces"
 schema_says "an override of an unknown field" '.reviewers.pr_agent.repos = {"acme/widgets": {"colour": "x"}}' "reviewers.pr_agent.repos.acme/widgets: cannot replace colour"
@@ -783,7 +784,7 @@ for override_value in null '"label"' '[]' '{}'; do
 done
 read_refused "an override of who the bot is is refused at read time, not merged" '.reviewers.pr_agent.repos = {"acme/widgets": {"login_pattern": ".*"}}' pr_agent acme/widgets "pr_agent.repos.acme/widgets: cannot replace login_pattern"
 read_refused "a malformed override is refused even for another repository" '.reviewers.pr_agent.repos = {"acme/gadgets": {"rerequest": {"method": "label"}}}' pr_agent acme/widgets "pr_agent.repos.acme/gadgets.rerequest: method label needs opt_in_label"
-read_refused "two keys naming one repository are refused, never the first one read" '.reviewers.pr_agent.repos = {"Acme/Widgets": {"request_notes": "x"}, "acme/widgets": {"request_notes": "y"}}' pr_agent acme/widgets "pr_agent.repos: Acme/Widgets and acme/widgets name one repository"
+read_refused "two keys naming one repository are refused, never the first one read" '.reviewers.pr_agent.repos = {"Acme/Widgets": {"request_notes": "x"}, "acme/widgets": {"request_notes": "y"}}' pr_agent acme/widgets 'pr_agent.repos: "Acme/Widgets" and "acme/widgets" name one repository'
 for entry_value in null '"x"'; do
   read_refused "a reviewer entry that is no object is refused, naming it ($entry_value)" ".reviewers.pr_agent = $entry_value" pr_agent acme/widgets "pr_agent: not an object"
 done

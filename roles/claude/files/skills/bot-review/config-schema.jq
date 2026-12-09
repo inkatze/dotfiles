@@ -113,7 +113,7 @@ def _repos_errors($p):
       # reported against the entry.
       ([$e | _with_override({}) | _rendered_value_errors("")]) as $own
       | ( .repos | keys | group_by(ascii_downcase)[] | select(length > 1)
-          | "\($p).repos: \(join(" and ")) name one repository" ),
+          | "\($p).repos: \(map(tojson) | join(" and ")) name one repository" ),
         ( .repos | to_entries[] | "\($p).repos.\(.key)" as $rp | .value as $o
           | if (.key | _is_repo | not)
             then "\($p).repos: \(.key | tojson) is no <owner>/<repo> key"
