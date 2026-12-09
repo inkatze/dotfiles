@@ -778,8 +778,14 @@ read_refused "a config with no reviewers map is refused" '.reviewers = []' pr_ag
 for repos_value in '"x"' null false '[]'; do
   read_refused "an overrides map the renderer never checked is refused, not read as none ($repos_value)" ".reviewers.pr_agent.repos = $repos_value" pr_agent acme/widgets "pr_agent.repos: not an object"
 done
-for override_value in null '"label"' '[]'; do
-  read_refused "an override the renderer never checked is refused, not read as none ($override_value)" ".reviewers.pr_agent.repos = {\"acme/widgets\": $override_value}" pr_agent Acme/Widgets "pr_agent.repos: the override for Acme/Widgets is not an object"
+for override_value in null '"label"' '[]' '{}'; do
+  read_refused "an override the renderer never checked is refused, not read as none ($override_value)" ".reviewers.pr_agent.repos = {\"acme/widgets\": $override_value}" pr_agent Acme/Widgets "pr_agent.repos.acme/widgets: must be an object naming the fields it replaces"
+done
+read_refused "an override of who the bot is is refused at read time, not merged" '.reviewers.pr_agent.repos = {"acme/widgets": {"login_pattern": ".*"}}' pr_agent acme/widgets "pr_agent.repos.acme/widgets: cannot replace login_pattern"
+read_refused "a malformed override is refused even for another repository" '.reviewers.pr_agent.repos = {"acme/gadgets": {"rerequest": {"method": "label"}}}' pr_agent acme/widgets "pr_agent.repos.acme/gadgets.rerequest: method label needs opt_in_label"
+read_refused "two keys naming one repository are refused, never the first one read" '.reviewers.pr_agent.repos = {"Acme/Widgets": {"request_notes": "x"}, "acme/widgets": {"request_notes": "y"}}' pr_agent acme/widgets "pr_agent.repos: Acme/Widgets and acme/widgets name one repository"
+for entry_value in null '"x"'; do
+  read_refused "a reviewer entry that is no object is refused, naming it ($entry_value)" ".reviewers.pr_agent = $entry_value" pr_agent acme/widgets "pr_agent: not an object"
 done
 [ "$(for_repo acme/widget '.rerequest.method')" = '"comment"' ] && [ "$(for_repo acme/widgets-two '.rerequest.method')" = '"comment"' ] \
   && ok "an override applies to its own repository only, never one sharing a prefix" \
