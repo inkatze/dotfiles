@@ -648,6 +648,12 @@ schema_says() {
   got="$(jq -r -L "$schema_dir" "include \"config-schema\"; $2 | review_config_errors" <<<"$valid" 2>&1 || true)"
   if grep -qF -- "$3" <<<"$got"; then ok "$1"; else ko "$1: expected \"$3\", got: $got"; fi
 }
+# schema_clean <label> <jq edit on a valid rendered config>: no message at all
+schema_clean() {
+  local got
+  got="$(jq -r -L "$schema_dir" "include \"config-schema\"; $2 | review_config_errors" <<<"$valid" 2>&1 || true)"
+  if [ -z "$got" ]; then ok "$1"; else ko "$1: $got"; fi
+}
 [ -z "$(jq -r -L "$schema_dir" 'include "config-schema"; review_config_errors' <<<"$valid")" ] \
   && ok "the rendered fixture config is valid" || ko "the rendered fixture config is valid"
 schema_says "unknown hosted field" '.reviewers.cubic.colour = "x"' "reviewers.cubic: unknown field colour"
@@ -668,16 +674,16 @@ schema_says "a non-string body marker" '.reviewers.pr_agent.body_marker_regex = 
 [ "$(jq -r '.reviewers.pr_agent.body_marker_regex' <<<"$valid")" = '(?:\A|\n)<!-- pr-agent-run: ' ] \
   && ok "the body marker renders as a string" || ko "the body marker renders as a string"
 label_override='{"acme/widgets": {"rerequest": {"method": "label"}, "opt_in_label": "bot-review"}}'
-got="$(jq -r -L "$schema_dir" --argjson o "$label_override" 'include "config-schema"; .reviewers.pr_agent.repos = $o | review_config_errors' <<<"$valid")"
-[ -z "$got" ] && ok "a per-repository override is valid" || ko "a per-repository override is valid: $got"
+schema_clean "a per-repository override is valid" ".reviewers.pr_agent.repos = $label_override"
+schema_clean "two repositories, each with its own override" '.reviewers.pr_agent.repos = {"acme/widgets": {"request_notes": "x"}, "acme/gadgets": {"request_notes": "y"}}'
+schema_clean "an override may turn a boolean off" '.reviewers.pr_agent.repos = {"acme/widgets": {"auto_opt_in": false}}'
 schema_says "overrides not an object" '.reviewers.pr_agent.repos = "acme/widgets"' "reviewers.pr_agent.repos: not an object"
 schema_says "an override key that is no repository" '.reviewers.pr_agent.repos = {"widgets": {"request_notes": "x"}}' 'reviewers.pr_agent.repos: "widgets" is no <owner>/<repo> key'
-for key in 'acme/widgets\n' '../..' 'acme/..' 'a.b/widgets' 'acme/wid gets' 'acme/widgets/extra'; do
+for key in 'acme/widgets\n' '../..' 'acme/..' 'acme/.' 'a.b/widgets' 'acme/wid gets' 'acme/widgets/extra'; do
   schema_says "an override key that is no repository ($key)" ".reviewers.pr_agent.repos = {\"$key\": {\"request_notes\": \"x\"}}" "reviewers.pr_agent.repos: \"$key\" is no <owner>/<repo> key"
 done
 for key in 'my-org/my.repo_1' 'mona-cat_octo/widgets'; do
-  got="$(jq -r -L "$schema_dir" --arg k "$key" 'include "config-schema"; .reviewers.pr_agent.repos = {($k): {"request_notes": "x"}} | review_config_errors' <<<"$valid")"
-  [ -z "$got" ] && ok "an override key GitHub can hold ($key)" || ko "an override key GitHub can hold ($key): $got"
+  schema_clean "an override key GitHub can hold ($key)" ".reviewers.pr_agent.repos = {\"$key\": {\"request_notes\": \"x\"}}"
 done
 schema_says "one repository named twice" '.reviewers.pr_agent.repos = {"acme/widgets": {"request_notes": "x"}, "Acme/Widgets": {"request_notes": "y"}}' "reviewers.pr_agent.repos: Acme/Widgets and acme/widgets name one repository"
 schema_says "an override that is no object" '.reviewers.pr_agent.repos = {"acme/widgets": "label"}' "reviewers.pr_agent.repos.acme/widgets: must be an object naming the fields it replaces"
@@ -686,6 +692,19 @@ schema_says "an override of who the bot is" '.reviewers.pr_agent.repos = {"acme/
 schema_says "an override of an unknown field" '.reviewers.pr_agent.repos = {"acme/widgets": {"colour": "x"}}' "reviewers.pr_agent.repos.acme/widgets: cannot replace colour"
 schema_says "an override that clears a field" '.reviewers.pr_agent.repos = {"acme/widgets": {"request_notes": ""}}' "reviewers.pr_agent.repos.acme/widgets.request_notes: empty"
 schema_says "an override with an unknown method" '.reviewers.pr_agent.repos = {"acme/widgets": {"rerequest": {"method": "pigeon"}}}' "reviewers.pr_agent.repos.acme/widgets.rerequest.method: must be one of"
+while IFS='|' read -r override expected; do
+  schema_says "an override breaking a field rule ($override)" ".reviewers.pr_agent.repos = {\"acme/widgets\": $override}" "reviewers.pr_agent.repos.acme/widgets$expected"
+done <<'CASES'
+{"rerequest": "label"}|.rerequest: not an object
+{"rerequest": {"method": "comment"}}|.rerequest: method comment needs command
+{"draft_policy": "never"}|.draft_policy: must be one of
+{"draft_policy": "skips-drafts"}|: draft_policy skips-drafts needs draft_setting
+{"auto_opt_in": true}|: auto_opt_in needs opt_in_label
+{"opt_in_label": 3}|.opt_in_label: not a string
+CASES
+got="$(jq -r -L "$schema_dir" 'include "config-schema"; .reviewers.pr_agent.repos = "{{ op://__OP_VAULT__/__OP_ITEM__/pr_agent_repos }}" | review_template_errors' "$review_tpl")"
+grep -qxF "reviewers.pr_agent.repos: takes a | json reference" <<<"$got" \
+  && ok "the template's repos reference must be typed" || ko "the template's repos reference must be typed: $got"
 got="$(jq -r -L "$schema_dir" 'include "config-schema"; .reviewers.pr_agent.body_marker_regex = "(" | .reviewers.pr_agent.repos = {"acme/widgets": {"request_notes": "x"}} | review_config_errors' <<<"$valid")"
 [ "$got" = "reviewers.pr_agent.body_marker_regex: does not compile as a regex" ] \
   && ok "an entry's own error is reported once, never against an override" \
@@ -696,9 +715,9 @@ got="$(jq -r -L "$schema_dir" 'include "config-schema"; .reviewers.pr_agent.repo
 got="$(jq -r -L "$schema_dir" 'include "config-schema"; .reviewers.pr_agent.repos = {"acme/widgets": {"rerequest": {"method": "comment", "command": "/review", "incremental_command": ""}}} | review_config_errors' <<<"$valid")"
 [ "$got" = "reviewers.pr_agent.repos.acme/widgets.rerequest.incremental_command: empty; an override replaces a field, it cannot clear one" ] \
   && ok "an override's empty rerequest field is refused" || ko "an override's empty rerequest field is refused: $got"
-got="$(jq -r -L "$schema_dir" 'include "config-schema"; .reviewers.pr_agent.opt_in_label = "bot-review" | .reviewers.pr_agent.repos = {"acme/widgets": {"rerequest": {"method": "label"}}} | review_config_errors' <<<"$valid")"
-[ -z "$got" ] && ok "an override is checked with the entry's own fields" || ko "an override is checked with the entry's own fields: $got"
-# for_repo <owner/repo> <jq filter over the entry that repository reads>
+schema_clean "an override is checked with the entry's own fields" '.reviewers.pr_agent.opt_in_label = "bot-review" | .reviewers.pr_agent.repos = {"acme/widgets": {"rerequest": {"method": "label"}}}'
+# for_repo <owner/repo> <jq filter over the entry that repository reads>, with
+# $label_override as the entry's repos map
 for_repo() {
   jq -c -L "$schema_dir" --argjson o "$label_override" --arg repo "$1" \
     "include \"config-schema\"; .reviewers.pr_agent.repos = \$o | reviewer_for_repo(\"pr_agent\"; \$repo) | $2" <<<"$valid" 2>&1 || true
@@ -709,12 +728,14 @@ for_repo() {
 [ "$(for_repo acme/other '[.rerequest.method, .rerequest.command, has("opt_in_label"), has("repos")]')" = '["comment","/review",false,false]' ] \
   && ok "a repository with no override reads the entry as written" \
   || ko "a repository with no override reads the entry as written: $(for_repo acme/other .)"
-[ "$(for_repo Acme/Widgets .login_pattern)" = "$(jq -c '.reviewers.pr_agent.login_pattern' <<<"$valid")" ] \
+[ "$(for_repo Acme/Widgets 'del(.rerequest, .opt_in_label)')" = "$(jq -c '.reviewers.pr_agent | del(.rerequest, .opt_in_label)' <<<"$valid")" ] \
   && ok "the override leaves the entry's other fields in place" || ko "the override leaves the entry's other fields in place"
 [ "$(jq -c -L "$schema_dir" 'include "config-schema"; reviewer_for_repo("pr_agent"; "acme/widgets")' <<<"$valid")" = "$(jq -c '.reviewers.pr_agent' <<<"$valid")" ] \
   && ok "an entry with no overrides reads as written" || ko "an entry with no overrides reads as written"
 got="$(jq -c -L "$schema_dir" 'include "config-schema"; reviewer_for_repo("nobody"; "acme/widgets")' <<<"$valid" 2>&1 || true)"
 grep -qF "no reviewer named nobody" <<<"$got" && ok "an unknown reviewer name is refused" || ko "an unknown reviewer name is refused: $got"
+got="$(jq -c -L "$schema_dir" 'include "config-schema"; .reviewers = [] | reviewer_for_repo("pr_agent"; "acme/widgets")' <<<"$valid" 2>&1 || true)"
+grep -qF "no reviewer named pr_agent" <<<"$got" && ok "a config with no reviewers map is refused" || ko "a config with no reviewers map is refused: $got"
 for repo_arg in '' '<o>/<r>' 'https://github.com/acme/widgets' 'acme/widgets
 '; do
   got="$(jq -c -L "$schema_dir" --arg r "$repo_arg" 'include "config-schema"; reviewer_for_repo("pr_agent"; $r)' <<<"$valid" 2>&1)" && rc=0 || rc=$?
