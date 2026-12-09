@@ -2,7 +2,8 @@
 # runs review_config_errors over the rendered file before it lands (after its
 # own version check, which every rendered JSON file shares), and
 # skill-contracts.sh runs review_template_errors over the committed template.
-# Each emits one message per violation; none means valid.
+# Each emits one message per violation; none means valid. reviewer_for_repo, at
+# the end, is no check: /bot-review reads an entry through it at run time.
 
 def required_hosted:
   ["login_pattern", "rerequest", "reviewed_head_regex", "build_id_regex",
