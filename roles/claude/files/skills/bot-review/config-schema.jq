@@ -2,8 +2,8 @@
 # runs review_config_errors over the rendered file before it lands (after its
 # own version check, which every rendered JSON file shares), and
 # skill-contracts.sh runs review_template_errors over the committed template.
-# Each emits one message per violation; none means valid. reviewer_for_repo, at
-# the end, is no check: /bot-review reads an entry through it at run time.
+# Each emits one message per violation; none means valid. reviewer_for_repo is
+# no check: /bot-review reads an entry through it at run time.
 
 def required_hosted:
   ["login_pattern", "rerequest", "reviewed_head_regex", "build_id_regex",
@@ -97,6 +97,10 @@ def _is_repo:
   type == "string" and test("\\A[A-Za-z0-9_-]+/[A-Za-z0-9_.-]+\\z")
   and (split("/")[1] | IN(".", "..") | not);
 
+# The one merge rule, shared by the check and the run-time read so the
+# renderer never approves an entry the skill would read differently.
+def _with_override($o): del(.repos) + $o;
+
 # Each override is checked as the entry it produces, so a method one
 # repository takes still finds the fields it needs.
 def _repos_errors($p):
@@ -106,7 +110,7 @@ def _repos_errors($p):
     else
       # Only what an override breaks: the entry's own errors are already
       # reported against the entry.
-      ([$e | del(.repos) | _rendered_value_errors("")]) as $own
+      ([$e | _with_override({}) | _rendered_value_errors("")]) as $own
       | ( .repos | keys | group_by(ascii_downcase)[] | select(length > 1)
           | "\($p).repos: \(join(" and ")) name one repository" ),
         ( .repos | to_entries[] | "\($p).repos.\(.key)" as $rp | .value as $o
@@ -124,7 +128,7 @@ def _repos_errors($p):
               | if ($foreign | length) > 0 then $foreign[] | "\($rp): cannot replace \(.)"
                 elif ($cleared | length) > 0
                 then $cleared[] | "\($rp).\(.): empty; an override replaces a field, it cannot clear one"
-                else ([$e | del(.repos) + $o | _rendered_value_errors("")] - $own)[] | "\($rp)\(.)"
+                else ([$e | _with_override($o) | _rendered_value_errors("")] - $own)[] | "\($rp)\(.)"
                 end
             end )
     end;
@@ -203,5 +207,5 @@ def reviewer_for_repo($name; $repo):
     | ( [(.repos // {}) | to_entries[]
          | select((.key | ascii_downcase) == ($repo | ascii_downcase)) | .value]
         | .[0] // {} ) as $override
-    | del(.repos) + $override
+    | _with_override($override)
   end;

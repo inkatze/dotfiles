@@ -642,16 +642,20 @@ new_sandbox
 full_review_item
 run "$review_tpl" dotfiles-bot-review "$out"
 valid="$(jq -c '.' "$out")"
+# schema_errors <jq edit on a valid rendered config>: the messages it draws
+schema_errors() {
+  jq -r -L "$schema_dir" "include \"config-schema\"; $1 | review_config_errors" <<<"$valid" 2>&1 || true
+}
 # schema_says <label> <jq edit on a valid rendered config> <expected message>
 schema_says() {
   local got
-  got="$(jq -r -L "$schema_dir" "include \"config-schema\"; $2 | review_config_errors" <<<"$valid" 2>&1 || true)"
+  got="$(schema_errors "$2")"
   if grep -qF -- "$3" <<<"$got"; then ok "$1"; else ko "$1: expected \"$3\", got: $got"; fi
 }
 # schema_clean <label> <jq edit on a valid rendered config>: no message at all
 schema_clean() {
   local got
-  got="$(jq -r -L "$schema_dir" "include \"config-schema\"; $2 | review_config_errors" <<<"$valid" 2>&1 || true)"
+  got="$(schema_errors "$2")"
   if [ -z "$got" ]; then ok "$1"; else ko "$1: $got"; fi
 }
 [ -z "$(jq -r -L "$schema_dir" 'include "config-schema"; review_config_errors' <<<"$valid")" ] \
@@ -705,14 +709,14 @@ CASES
 got="$(jq -r -L "$schema_dir" 'include "config-schema"; .reviewers.pr_agent.repos = "{{ op://__OP_VAULT__/__OP_ITEM__/pr_agent_repos }}" | review_template_errors' "$review_tpl")"
 grep -qxF "reviewers.pr_agent.repos: takes a | json reference" <<<"$got" \
   && ok "the template's repos reference must be typed" || ko "the template's repos reference must be typed: $got"
-got="$(jq -r -L "$schema_dir" 'include "config-schema"; .reviewers.pr_agent.body_marker_regex = "(" | .reviewers.pr_agent.repos = {"acme/widgets": {"request_notes": "x"}} | review_config_errors' <<<"$valid")"
+got="$(schema_errors '.reviewers.pr_agent.body_marker_regex = "(" | .reviewers.pr_agent.repos = {"acme/widgets": {"request_notes": "x"}}')"
 [ "$got" = "reviewers.pr_agent.body_marker_regex: does not compile as a regex" ] \
   && ok "an entry's own error is reported once, never against an override" \
   || ko "an entry's own error is reported once, never against an override: $got"
-got="$(jq -r -L "$schema_dir" 'include "config-schema"; .reviewers.pr_agent.repos = {"acme/widgets": {"rerequest": null}} | review_config_errors' <<<"$valid")"
+got="$(schema_errors '.reviewers.pr_agent.repos = {"acme/widgets": {"rerequest": null}}')"
 [ "$got" = "reviewers.pr_agent.repos.acme/widgets.rerequest: empty; an override replaces a field, it cannot clear one" ] \
   && ok "a cleared override field is named once" || ko "a cleared override field is named once: $got"
-got="$(jq -r -L "$schema_dir" 'include "config-schema"; .reviewers.pr_agent.repos = {"acme/widgets": {"rerequest": {"method": "comment", "command": "/review", "incremental_command": ""}}} | review_config_errors' <<<"$valid")"
+got="$(schema_errors '.reviewers.pr_agent.repos = {"acme/widgets": {"rerequest": {"method": "comment", "command": "/review", "incremental_command": ""}}}')"
 [ "$got" = "reviewers.pr_agent.repos.acme/widgets.rerequest.incremental_command: empty; an override replaces a field, it cannot clear one" ] \
   && ok "an override's empty rerequest field is refused" || ko "an override's empty rerequest field is refused: $got"
 schema_clean "an override is checked with the entry's own fields" '.reviewers.pr_agent.opt_in_label = "bot-review" | .reviewers.pr_agent.repos = {"acme/widgets": {"rerequest": {"method": "label"}}}'
