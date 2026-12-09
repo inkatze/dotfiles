@@ -98,8 +98,11 @@ def _repos_errors($p):
       ( .repos | keys | group_by(ascii_downcase)[] | select(length > 1)
         | "\($p).repos: \(join(" and ")) name one repository" ),
       ( .repos | to_entries[] | "\($p).repos.\(.key)" as $rp | .value as $o
-        | if .key | test("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$") | not
-          then "\($rp): the key must be <owner>/<repo>"
+        # \z, not $: jq's $ also matches before a trailing newline, which
+        # would admit a key no repository ever matches.
+        | if (.key | test("\\A[A-Za-z0-9-]+/[A-Za-z0-9_.-]+\\z") | not)
+            or (.key | split("/")[1] | IN(".", ".."))
+          then "\($p).repos: \(.key | tojson) is no <owner>/<repo> key"
           elif ($o | type) != "object" or ($o | length) == 0
           then "\($rp): must be an object naming the fields it replaces"
           elif ($o | keys - repo_override_fields | length) > 0
