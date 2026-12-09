@@ -100,8 +100,9 @@ def _repos_errors($p):
         | "\($p).repos: \(join(" and ")) name one repository" ),
       ( .repos | to_entries[] | "\($p).repos.\(.key)" as $rp | .value as $o
         # \z, not $: jq's $ also matches before a trailing newline, which
-        # would admit a key no repository ever matches.
-        | if (.key | test("\\A[A-Za-z0-9-]+/[A-Za-z0-9_.-]+\\z") | not)
+        # would admit a key no repository ever matches. The owner takes `_`:
+        # a managed user's login ends in `_<shortcode>`.
+        | if (.key | test("\\A[A-Za-z0-9_-]+/[A-Za-z0-9_.-]+\\z") | not)
             or (.key | split("/")[1] | IN(".", ".."))
           then "\($p).repos: \(.key | tojson) is no <owner>/<repo> key"
           elif ($o | type) != "object" or ($o | length) == 0

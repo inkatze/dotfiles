@@ -672,8 +672,12 @@ got="$(jq -r -L "$schema_dir" --argjson o "$label_override" 'include "config-sch
 [ -z "$got" ] && ok "a per-repository override is valid" || ko "a per-repository override is valid: $got"
 schema_says "overrides not an object" '.reviewers.pr_agent.repos = "acme/widgets"' "reviewers.pr_agent.repos: not an object"
 schema_says "an override key that is no repository" '.reviewers.pr_agent.repos = {"widgets": {"request_notes": "x"}}' 'reviewers.pr_agent.repos: "widgets" is no <owner>/<repo> key'
-for key in 'acme/widgets\n' '../..' 'acme/..' 'ac_me/widgets'; do
+for key in 'acme/widgets\n' '../..' 'acme/..' 'a.b/widgets' 'acme/wid gets' 'acme/widgets/extra'; do
   schema_says "an override key that is no repository ($key)" ".reviewers.pr_agent.repos = {\"$key\": {\"request_notes\": \"x\"}}" "reviewers.pr_agent.repos: \"$key\" is no <owner>/<repo> key"
+done
+for key in 'my-org/my.repo_1' 'mona-cat_octo/widgets'; do
+  got="$(jq -r -L "$schema_dir" --arg k "$key" 'include "config-schema"; .reviewers.pr_agent.repos = {($k): {"request_notes": "x"}} | review_config_errors' <<<"$valid")"
+  [ -z "$got" ] && ok "an override key GitHub can hold ($key)" || ko "an override key GitHub can hold ($key): $got"
 done
 schema_says "one repository named twice" '.reviewers.pr_agent.repos = {"acme/widgets": {"request_notes": "x"}, "Acme/Widgets": {"request_notes": "y"}}' "reviewers.pr_agent.repos: Acme/Widgets and acme/widgets name one repository"
 schema_says "an override that is no object" '.reviewers.pr_agent.repos = {"acme/widgets": "label"}' "reviewers.pr_agent.repos.acme/widgets: must be an object naming the fields it replaces"
