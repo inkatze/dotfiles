@@ -928,10 +928,10 @@ require_normalized "$(skill_md bot-review)" "generic drain mechanic" \
 # change here must change the suite's copy too.
 require_phrases "$(skill_md bot-review)" "surfaces command" \
   "'include \"surfaces\"; {reviews: (\$rv | add // []), issue_comments: (\$ic | add // []), review_comments: (\$rc | add // []), check_runs: (\$cr | add // [])} | bot_surfaces(\$cfg[0].reviewers[\$name])'"
-# The run-time read config-schema.jq defines and op-render-test.sh exercises;
-# a rename or reordered argument there must change the skill's call too.
+# The per-repository read scripts/op-render-test.sh runs as the skill's own; a
+# change here must change the suite's copy too.
 require_phrases "$(skill_md bot-review)" "per-repository read" \
-  "'include \"config-schema\"; reviewer_for_repo(\$name; \$repo)'"
+  "--arg name '<reviewer>' --arg repo '<o>/<r>' 'include \"config-schema\"; reviewer_for_repo(\$name; \$repo)'"
 # Review-run discipline: one ledger, linked deferrals, replies as rules.
 require_normalized "$(skill_md bot-review)" "decision-ledger sentence" \
   "the only store of finding dispositions" \

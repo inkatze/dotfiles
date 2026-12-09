@@ -760,7 +760,8 @@ for_repo() {
   || ko "a repository with no override reads the entry as written: $(for_repo acme/other .)"
 [ "$(for_repo Acme/Widgets 'del(.rerequest, .opt_in_label)')" = "$(jq -c '.reviewers.pr_agent | del(.rerequest, .opt_in_label)' <<<"$valid")" ] \
   && ok "the override leaves the entry's other fields in place" || ko "the override leaves the entry's other fields in place"
-[ "$(jq -c -L "$schema_dir" 'include "config-schema"; reviewer_for_repo("pr_agent"; "acme/widgets")' <<<"$valid")" = "$(jq -c '.reviewers.pr_agent' <<<"$valid")" ] \
+# The skill's own call, as skill-contracts.sh pins it in SKILL.md.
+[ "$(jq -c -L "$schema_dir" --arg name pr_agent --arg repo acme/widgets 'include "config-schema"; reviewer_for_repo($name; $repo)' <<<"$valid")" = "$(jq -c '.reviewers.pr_agent' <<<"$valid")" ] \
   && ok "an entry with no overrides reads as written" || ko "an entry with no overrides reads as written"
 # read_refused <label> <jq edit on a valid rendered config> <reviewer> <repository> <expected message>
 read_refused() {
