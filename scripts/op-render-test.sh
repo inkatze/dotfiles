@@ -715,6 +715,13 @@ for_repo() {
   && ok "an entry with no overrides reads as written" || ko "an entry with no overrides reads as written"
 got="$(jq -c -L "$schema_dir" 'include "config-schema"; reviewer_for_repo("nobody"; "acme/widgets")' <<<"$valid" 2>&1 || true)"
 grep -qF "no reviewer named nobody" <<<"$got" && ok "an unknown reviewer name is refused" || ko "an unknown reviewer name is refused: $got"
+for repo_arg in '' '<o>/<r>' 'https://github.com/acme/widgets' 'acme/widgets
+'; do
+  got="$(jq -c -L "$schema_dir" --arg r "$repo_arg" 'include "config-schema"; reviewer_for_repo("pr_agent"; $r)' <<<"$valid" 2>&1)" && rc=0 || rc=$?
+  [ "$rc" -ne 0 ] && grep -qF "is no <owner>/<repo>" <<<"$got" \
+    && ok "a repository argument of the wrong shape is refused ($repo_arg)" \
+    || ko "a repository argument of the wrong shape is refused ($repo_arg): $got"
+done
 
 echo "23. arrays of references, documents, text-mode gaps, write failures"
 new_sandbox

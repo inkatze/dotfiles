@@ -63,7 +63,7 @@ PR-drain modes require `login_pattern`, `rerequest` with its `method` (`label` a
 jq -L ~/.claude/skills/bot-review --arg name '<reviewer>' --arg repo '<o>/<r>' 'include "config-schema"; reviewer_for_repo($name; $repo)' ~/.config/dotfiles/bot-review.json
 ```
 
-A repository `repos` does not name, compared ignoring case, reads the entry as written. The item holds the map as JSON in its `<name>_repos` field, read only for an entry whose [template](bot-review.json.tpl) references it; wiring another reviewer means adding that field to its item before the reference, since the renderer refuses a field the item lacks.
+A repository `repos` does not name, compared ignoring case, reads the entry as written; a non-zero exit (a repository it cannot read as `<owner>/<repo>`) stops the run. The item holds the map as JSON in its `<name>_repos` field, read only for an entry whose [template](bot-review.json.tpl) references it; wiring another reviewer means adding that field to its item before the reference, since the renderer refuses a field the item lacks.
 
 ## The decision ledger
 

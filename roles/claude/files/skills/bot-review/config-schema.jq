@@ -89,6 +89,14 @@ def _rendered_value_errors($p):
              or (.gating_checks | map(type == "string" and . != "") | all | not))
       then "\($p).gating_checks: must be an array of non-empty strings" else empty end );
 
+# Whether a string can name a GitHub repository as <owner>/<repo>. \z, not $:
+# jq's $ also matches before a trailing newline, which would admit a name no
+# repository has. The owner takes `_`: a managed user's login ends in
+# `_<shortcode>`.
+def _is_repo:
+  type == "string" and test("\\A[A-Za-z0-9_-]+/[A-Za-z0-9_.-]+\\z")
+  and (split("/")[1] | IN(".", "..") | not);
+
 # Each override is checked as the entry it produces, so a method one
 # repository takes still finds the fields it needs.
 def _repos_errors($p):
@@ -102,11 +110,7 @@ def _repos_errors($p):
       | ( .repos | keys | group_by(ascii_downcase)[] | select(length > 1)
           | "\($p).repos: \(join(" and ")) name one repository" ),
         ( .repos | to_entries[] | "\($p).repos.\(.key)" as $rp | .value as $o
-          # \z, not $: jq's $ also matches before a trailing newline, which
-          # would admit a key no repository ever matches. The owner takes `_`:
-          # a managed user's login ends in `_<shortcode>`.
-          | if (.key | test("\\A[A-Za-z0-9_-]+/[A-Za-z0-9_.-]+\\z") | not)
-              or (.key | split("/")[1] | IN(".", ".."))
+          | if (.key | _is_repo | not)
             then "\($p).repos: \(.key | tojson) is no <owner>/<repo> key"
             elif ($o | type) != "object" or ($o | length) == 0
             then "\($rp): must be an object naming the fields it replaces"
@@ -188,8 +192,12 @@ def review_template_errors:
 
 # The entry a PR in $repo (<owner>/<repo>) is read with: the named entry, each
 # field its override for that repository names replaced whole.
+# A $repo no override key could name (empty, a URL, an unfilled placeholder)
+# is refused, never read as a repository with no override.
 def reviewer_for_repo($name; $repo):
-  if (.reviewers | type) != "object" or (.reviewers | has($name) | not)
+  if ($repo | _is_repo | not)
+  then error("\($repo | tojson) is no <owner>/<repo>")
+  elif (.reviewers | type) != "object" or (.reviewers | has($name) | not)
   then error("no reviewer named \($name)")
   else .reviewers[$name]
     | ( [(.repos // {}) | to_entries[]
