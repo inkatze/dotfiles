@@ -281,8 +281,8 @@ expect_failed "a label override without an opt-in label" "reviewers.pr_agent.rep
 full_review_item
 run "$review_tpl" dotfiles-bot-review "$out"
 if [ "$rc" -eq 0 ] && ! jq -e '.reviewers.pr_agent | has("repos")' "$out" >/dev/null; then
-  ok "an empty override field drops its key"
-else ko "an empty override field drops its key ($log)"; fi
+  ok "an empty repos field renders no map"
+else ko "an empty repos field renders no map ($log)"; fi
 rm -f "$out"
 full_review_item "cubic_draft_setting="
 run "$review_tpl" dotfiles-bot-review "$out"
@@ -704,6 +704,8 @@ for_repo() {
   || ko "a repository with no override reads the entry as written: $(for_repo acme/other .)"
 [ "$(for_repo Acme/Widgets .login_pattern)" = "$(jq -c '.reviewers.pr_agent.login_pattern' <<<"$valid")" ] \
   && ok "the override leaves the entry's other fields in place" || ko "the override leaves the entry's other fields in place"
+[ "$(jq -c -L "$schema_dir" 'include "config-schema"; reviewer_for_repo("pr_agent"; "acme/widgets")' <<<"$valid")" = "$(jq -c '.reviewers.pr_agent' <<<"$valid")" ] \
+  && ok "an entry with no overrides reads as written" || ko "an entry with no overrides reads as written"
 got="$(jq -c -L "$schema_dir" 'include "config-schema"; reviewer_for_repo("nobody"; "acme/widgets")' <<<"$valid" 2>&1 || true)"
 grep -qF "no reviewer named nobody" <<<"$got" && ok "an unknown reviewer name is refused" || ko "an unknown reviewer name is refused: $got"
 
