@@ -96,29 +96,29 @@ def _repos_errors($p):
   | if has("repos") | not then empty
     elif (.repos | type) != "object" then "\($p).repos: not an object"
     else
-      ( .repos | keys | group_by(ascii_downcase)[] | select(length > 1)
-        | "\($p).repos: \(join(" and ")) name one repository" ),
-      ( .repos | to_entries[] | "\($p).repos.\(.key)" as $rp | .value as $o
-        # \z, not $: jq's $ also matches before a trailing newline, which
-        # would admit a key no repository ever matches. The owner takes `_`:
-        # a managed user's login ends in `_<shortcode>`.
-        | if (.key | test("\\A[A-Za-z0-9_-]+/[A-Za-z0-9_.-]+\\z") | not)
-            or (.key | split("/")[1] | IN(".", ".."))
-          then "\($p).repos: \(.key | tojson) is no <owner>/<repo> key"
-          elif ($o | type) != "object" or ($o | length) == 0
-          then "\($rp): must be an object naming the fields it replaces"
-          elif ($o | keys - repo_override_fields | length) > 0
-          then ($o | keys - repo_override_fields)[] | "\($rp): cannot replace \(.)"
-          elif [$o[] | select(. == "" or . == null)] | length > 0
-          then $o | to_entries[] | select(.value == "" or .value == null)
-            | "\($rp).\(.key): empty; an override replaces a field, it cannot clear one"
-          else
-            # Only what the override breaks: the entry's own errors are already
-            # reported against the entry.
-            ([$e | del(.repos) | _rendered_value_errors("")]) as $own
-            | ([$e | del(.repos) + $o | _rendered_value_errors("")] - $own)[]
-            | "\($rp)\(.)"
-          end )
+      # Only what an override breaks: the entry's own errors are already
+      # reported against the entry.
+      ([$e | del(.repos) | _rendered_value_errors("")]) as $own
+      | ( .repos | keys | group_by(ascii_downcase)[] | select(length > 1)
+          | "\($p).repos: \(join(" and ")) name one repository" ),
+        ( .repos | to_entries[] | "\($p).repos.\(.key)" as $rp | .value as $o
+          # \z, not $: jq's $ also matches before a trailing newline, which
+          # would admit a key no repository ever matches. The owner takes `_`:
+          # a managed user's login ends in `_<shortcode>`.
+          | if (.key | test("\\A[A-Za-z0-9_-]+/[A-Za-z0-9_.-]+\\z") | not)
+              or (.key | split("/")[1] | IN(".", ".."))
+            then "\($p).repos: \(.key | tojson) is no <owner>/<repo> key"
+            elif ($o | type) != "object" or ($o | length) == 0
+            then "\($rp): must be an object naming the fields it replaces"
+            else
+              ($o | keys - repo_override_fields) as $foreign
+              | [$o | to_entries[] | select(.value == "" or .value == null) | .key] as $cleared
+              | if ($foreign | length) > 0 then $foreign[] | "\($rp): cannot replace \(.)"
+                elif ($cleared | length) > 0
+                then $cleared[] | "\($rp).\(.): empty; an override replaces a field, it cannot clear one"
+                else ([$e | del(.repos) + $o | _rendered_value_errors("")] - $own)[] | "\($rp)\(.)"
+                end
+            end )
     end;
 
 def _template_value_errors($p):
