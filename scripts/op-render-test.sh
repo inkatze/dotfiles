@@ -741,6 +741,10 @@ got="$(schema_errors '.reviewers.pr_agent.repos = {"acme/widgets": {"rerequest":
 got="$(schema_errors '.reviewers.pr_agent.repos = {"acme/widgets": {"rerequest": {"method": "comment", "command": "/review", "incremental_command": ""}}}')"
 [ "$got" = "reviewers.pr_agent.repos.acme/widgets.rerequest.incremental_command: empty; an override replaces a field, it cannot clear one" ] \
   && ok "an override's empty rerequest field is refused" || ko "an override's empty rerequest field is refused: $got"
+got="$(schema_errors '.reviewers.pr_agent.repos = {"acme/widgets": {"rerequest": {"method": "comment", "command": "/review", "colour": ""}}}')"
+[ "$got" = "reviewers.pr_agent.repos.acme/widgets.rerequest: unknown field colour" ] \
+  && ok "an override's empty unknown rerequest field is named unknown, not cleared" \
+  || ko "an override's empty unknown rerequest field is named unknown, not cleared: $got"
 schema_clean "an override is checked with the entry's own fields" '.reviewers.pr_agent.opt_in_label = "bot-review" | .reviewers.pr_agent.repos = {"acme/widgets": {"rerequest": {"method": "label"}}}'
 # for_repo <owner/repo> <jq filter over the entry that repository reads>, with
 # $label_override as the entry's repos map

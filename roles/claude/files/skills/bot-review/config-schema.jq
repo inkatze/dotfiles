@@ -22,6 +22,7 @@ def json_hosted: ["gating_checks", "auto_opt_in", "repos"];
 def repo_override_fields:
   ["rerequest", "opt_in_label", "auto_opt_in", "draft_policy", "draft_setting",
    "requirement_level_hint", "request_notes"];
+def rerequest_fields: ["method", "login", "command", "incremental_command"];
 def rerequest_methods: ["request", "comment", "push", "label"];
 def draft_policies: ["reviews-drafts", "skips-drafts"];
 # The template reference syntax, for scripts/op-render.sh too: `w` captures
@@ -48,7 +49,7 @@ def _rendered_value_errors($p):
     ( .rerequest
       | if type != "object" then "\($p).rerequest: not an object"
         else
-          ( (keys - ["method", "login", "command", "incremental_command"])[]
+          ( (keys - rerequest_fields)[]
             | "\($p).rerequest: unknown field \(.)" ),
           ( to_entries[] | select(.value | type != "string")
             | "\($p).rerequest.\(.key): not a string" ),
@@ -122,9 +123,12 @@ def _repos_errors($p):
               ($o | keys - repo_override_fields) as $foreign
               # An empty plain reference renders as no field, so an empty
               # value can only arrive inside the JSON-typed map, a nested
-              # rerequest field included.
+              # rerequest field included. An unknown rerequest field is left to
+              # the merged check, which names it unknown rather than empty.
               | ( [$o | del(.[$foreign[]]) | to_entries[] | select(.value == "" or .value == null) | .key]
-                  + [$o.rerequest | objects | to_entries[] | select(.value == "" or .value == null) | "rerequest.\(.key)"]
+                  + [$o.rerequest | objects | to_entries[]
+                     | select((.key | IN(rerequest_fields[])) and (.value == "" or .value == null))
+                     | "rerequest.\(.key)"]
                 ) as $cleared
               | ($foreign[] | "\($rp): cannot replace \(.)"),
                 ($cleared[] | "\($rp).\(.): empty; an override replaces a field, it cannot clear one"),
