@@ -112,7 +112,11 @@ def _repos_errors($p):
             then "\($rp): must be an object naming the fields it replaces"
             else
               ($o | keys - repo_override_fields) as $foreign
-              | [$o | to_entries[] | select(.value == "" or .value == null) | .key] as $cleared
+              # The renderer drops an empty reference, so only a typed
+              # override can carry one, a rerequest's fields included.
+              | ( [$o | to_entries[] | select(.value == "" or .value == null) | .key]
+                  + [$o.rerequest | objects | to_entries[] | select(.value == "") | "rerequest.\(.key)"]
+                ) as $cleared
               | if ($foreign | length) > 0 then $foreign[] | "\($rp): cannot replace \(.)"
                 elif ($cleared | length) > 0
                 then $cleared[] | "\($rp).\(.): empty; an override replaces a field, it cannot clear one"

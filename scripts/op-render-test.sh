@@ -693,6 +693,9 @@ got="$(jq -r -L "$schema_dir" 'include "config-schema"; .reviewers.pr_agent.body
 got="$(jq -r -L "$schema_dir" 'include "config-schema"; .reviewers.pr_agent.repos = {"acme/widgets": {"rerequest": null}} | review_config_errors' <<<"$valid")"
 [ "$got" = "reviewers.pr_agent.repos.acme/widgets.rerequest: empty; an override replaces a field, it cannot clear one" ] \
   && ok "a cleared override field is named once" || ko "a cleared override field is named once: $got"
+got="$(jq -r -L "$schema_dir" 'include "config-schema"; .reviewers.pr_agent.repos = {"acme/widgets": {"rerequest": {"method": "comment", "command": "/review", "incremental_command": ""}}} | review_config_errors' <<<"$valid")"
+[ "$got" = "reviewers.pr_agent.repos.acme/widgets.rerequest.incremental_command: empty; an override replaces a field, it cannot clear one" ] \
+  && ok "an override's empty rerequest field is refused" || ko "an override's empty rerequest field is refused: $got"
 got="$(jq -r -L "$schema_dir" 'include "config-schema"; .reviewers.pr_agent.opt_in_label = "bot-review" | .reviewers.pr_agent.repos = {"acme/widgets": {"rerequest": {"method": "label"}}} | review_config_errors' <<<"$valid")"
 [ -z "$got" ] && ok "an override is checked with the entry's own fields" || ko "an override is checked with the entry's own fields: $got"
 # for_repo <owner/repo> <jq filter over the entry that repository reads>
