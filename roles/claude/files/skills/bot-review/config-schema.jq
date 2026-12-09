@@ -12,9 +12,15 @@ def optional_hosted:
    "draft_setting", "opt_in_label", "auto_opt_in", "gating_checks",
    "requirement_level_hint", "repo_config_path", "reply_suffix",
    "feedback_reaction", "errored_review_regex", "quota_refusal_regex",
-   "request_notes"];
+   "request_notes", "repos"];
 # Fields a template references with ` | json`, so they land typed.
-def json_hosted: ["gating_checks", "auto_opt_in"];
+def json_hosted: ["gating_checks", "auto_opt_in", "repos"];
+# What an entry's `repos` override may replace for one repository: how a review
+# is asked for there. Who the bot is and how its comments read stay the
+# entry's own, since /peer-review and surfaces.jq read those unmerged.
+def repo_override_fields:
+  ["rerequest", "opt_in_label", "auto_opt_in", "draft_policy", "draft_setting",
+   "requirement_level_hint", "request_notes"];
 def rerequest_methods: ["request", "comment", "push", "label"];
 def draft_policies: ["reviews-drafts", "skips-drafts"];
 # The template reference syntax, for scripts/op-render.sh too: `w` captures
@@ -82,6 +88,36 @@ def _rendered_value_errors($p):
              or (.gating_checks | map(type == "string" and . != "") | all | not))
       then "\($p).gating_checks: must be an array of non-empty strings" else empty end );
 
+def _missing_required($p):
+  . as $e
+  | required_hosted[] as $k
+  | select(($e[$k] // "") == "")
+  | select($k != "reviewed_head_regex" or (($e.reviewed_head_check // "") == ""))
+  | "\($p): missing required field \($k)";
+
+# Each override is checked as the entry it produces, so a method one
+# repository takes still finds the fields it needs.
+def _repos_errors($p):
+  . as $e
+  | if has("repos") | not then empty
+    elif (.repos | type) != "object" then "\($p).repos: not an object"
+    else
+      ( .repos | keys | group_by(ascii_downcase)[] | select(length > 1)
+        | "\($p).repos: \(join(" and ")) name one repository" ),
+      ( .repos | to_entries[] | "\($p).repos.\(.key)" as $rp | .value as $o
+        | if .key | test("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$") | not
+          then "\($rp): the key must be <owner>/<repo>"
+          elif ($o | type) != "object" or ($o | length) == 0
+          then "\($rp): must be an object naming the fields it replaces"
+          elif ($o | keys - repo_override_fields | length) > 0
+          then ($o | keys - repo_override_fields)[] | "\($rp): cannot replace \(.)"
+          else
+            ( $o | to_entries[] | select(.value == "" or .value == null)
+              | "\($rp).\(.key): empty; an override replaces a field, it cannot clear one" ),
+            ( $e | del(.repos) + $o | _missing_required($rp), _rendered_value_errors($rp) )
+          end )
+    end;
+
 def _template_value_errors($p):
   ( if (.rerequest | type) == "object" and (.rerequest | has("method"))
     then empty else "\($p).rerequest: needs a method reference" end ),
@@ -107,11 +143,8 @@ def _entry_errors($name; $mode):
             (if has("cli") then empty
              else "\($p): carries neither hosted mechanics nor a cli block" end)
           else
-            ( required_hosted[] as $k
-              | select(($e[$k] // "") == "")
-              | select($k != "reviewed_head_regex" or (($e.reviewed_head_check // "") == ""))
-              | "\($p): missing required field \($k)" ),
-            ( if $mode == "rendered" then _rendered_value_errors($p)
+            _missing_required($p),
+            ( if $mode == "rendered" then _rendered_value_errors($p), _repos_errors($p)
               else _template_value_errors($p) end )
           end ),
         ( if has("cli") and (.cli | type) != "object"
@@ -142,3 +175,15 @@ def review_template_errors:
   ( if .default == "cubic" then empty else "template: default must name the cubic entry" end ),
   ( if (.reviewers | type) == "object" and (.reviewers | has("copilot")) then empty
     else "template: no copilot entry" end );
+
+# The entry a PR in $repo (<owner>/<repo>) is read with: the named entry, each
+# field its override for that repository names replaced whole.
+def reviewer_for_repo($name; $repo):
+  if (.reviewers | type) != "object" or (.reviewers | has($name) | not)
+  then error("no reviewer named \($name)")
+  else .reviewers[$name]
+    | ( [(.repos // {}) | to_entries[]
+         | select((.key | ascii_downcase) == ($repo | ascii_downcase)) | .value]
+        | .[0] // {} ) as $override
+    | del(.repos) + $override
+  end;
