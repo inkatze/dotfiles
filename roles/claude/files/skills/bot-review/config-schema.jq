@@ -125,11 +125,14 @@ def _repos_errors($p):
               | ( [$o | to_entries[] | select(.value == "" or .value == null) | .key]
                   + [$o.rerequest | objects | to_entries[] | select(.value == "") | "rerequest.\(.key)"]
                 ) as $cleared
-              | if ($foreign | length) > 0 then $foreign[] | "\($rp): cannot replace \(.)"
-                elif ($cleared | length) > 0
-                then $cleared[] | "\($rp).\(.): empty; an override replaces a field, it cannot clear one"
-                else ([$e | _with_override($o) | _rendered_value_errors("")] - $own)[] | "\($rp)\(.)"
-                end
+              | ($foreign[] | "\($rp): cannot replace \(.)"),
+                ($cleared[] | "\($rp).\(.): empty; an override replaces a field, it cannot clear one"),
+                # The rest is checked without what those already refused, so
+                # none of it is reported twice.
+                ( ($o | with_entries(select((.key | IN(repo_override_fields[]))
+                    and .value != "" and .value != null))) as $kept
+                  | ([$e | _with_override($kept) | _rendered_value_errors("")] - $own)[]
+                  | "\($rp)\(.)" )
             end )
     end;
 

@@ -713,6 +713,12 @@ got="$(schema_errors '.reviewers.pr_agent.body_marker_regex = "(" | .reviewers.p
 [ "$got" = "reviewers.pr_agent.body_marker_regex: does not compile as a regex" ] \
   && ok "an entry's own error is reported once, never against an override" \
   || ko "an entry's own error is reported once, never against an override: $got"
+got="$(schema_errors '.reviewers.pr_agent.repos = {"acme/widgets": {"colour": "x", "request_notes": "", "draft_policy": "never"}, "acme/gadgets": {"opt_out_label": "y"}}')"
+[ "$got" = 'reviewers.pr_agent.repos.acme/widgets: cannot replace colour
+reviewers.pr_agent.repos.acme/widgets.request_notes: empty; an override replaces a field, it cannot clear one
+reviewers.pr_agent.repos.acme/widgets.draft_policy: must be one of reviews-drafts, skips-drafts, got "never"
+reviewers.pr_agent.repos.acme/gadgets: cannot replace opt_out_label' ] \
+  && ok "every violation in every override is reported" || ko "every violation in every override is reported: $got"
 got="$(schema_errors '.reviewers.pr_agent.repos = {"acme/widgets": {"rerequest": null}}')"
 [ "$got" = "reviewers.pr_agent.repos.acme/widgets.rerequest: empty; an override replaces a field, it cannot clear one" ] \
   && ok "a cleared override field is named once" || ko "a cleared override field is named once: $got"
