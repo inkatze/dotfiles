@@ -123,7 +123,7 @@ def _repos_errors($p):
               # The renderer drops an empty reference, so only a typed
               # override can carry one, a rerequest's fields included.
               | ( [$o | del(.[$foreign[]]) | to_entries[] | select(.value == "" or .value == null) | .key]
-                  + [$o.rerequest | objects | to_entries[] | select(.value == "") | "rerequest.\(.key)"]
+                  + [$o.rerequest | objects | to_entries[] | select(.value == "" or .value == null) | "rerequest.\(.key)"]
                 ) as $cleared
               | ($foreign[] | "\($rp): cannot replace \(.)"),
                 ($cleared[] | "\($rp).\(.): empty; an override replaces a field, it cannot clear one"),

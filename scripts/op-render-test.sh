@@ -732,6 +732,7 @@ done <<'CASES'
 {"gating_checks": "x"}|: cannot replace gating_checks
 {"login_pattern": ""}|: cannot replace login_pattern
 {"rerequest": {"method": "comment", "command": ""}}|.rerequest.command: empty; an override replaces a field, it cannot clear one
+{"rerequest": {"method": "comment", "command": null}}|.rerequest.command: empty; an override replaces a field, it cannot clear one
 CASES
 got="$(schema_errors '.reviewers.pr_agent.repos = {"acme/widgets": {"rerequest": null}}')"
 [ "$got" = "reviewers.pr_agent.repos.acme/widgets.rerequest: empty; an override replaces a field, it cannot clear one" ] \
