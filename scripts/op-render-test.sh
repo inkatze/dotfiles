@@ -722,6 +722,16 @@ reviewers.pr_agent.repos.acme/widgets.request_notes: empty; an override replaces
 reviewers.pr_agent.repos.acme/widgets.draft_policy: must be one of reviews-drafts, skips-drafts, got "never"
 reviewers.pr_agent.repos.acme/gadgets: cannot replace opt_out_label' ] \
   && ok "every violation in every override is reported" || ko "every violation in every override is reported: $got"
+while IFS='|' read -r override expected; do
+  got="$(schema_errors ".reviewers.pr_agent.repos = {\"acme/widgets\": $override}")"
+  [ "$got" = "reviewers.pr_agent.repos.acme/widgets$expected" ] \
+    && ok "a refused override field is named once ($override)" \
+    || ko "a refused override field is named once ($override): $got"
+done <<'CASES'
+{"gating_checks": "x"}|: cannot replace gating_checks
+{"login_pattern": ""}|: cannot replace login_pattern
+{"rerequest": {"method": "comment", "command": ""}}|.rerequest.command: empty; an override replaces a field, it cannot clear one
+CASES
 got="$(schema_errors '.reviewers.pr_agent.repos = {"acme/widgets": {"rerequest": null}}')"
 [ "$got" = "reviewers.pr_agent.repos.acme/widgets.rerequest: empty; an override replaces a field, it cannot clear one" ] \
   && ok "a cleared override field is named once" || ko "a cleared override field is named once: $got"

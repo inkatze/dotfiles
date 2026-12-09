@@ -122,16 +122,16 @@ def _repos_errors($p):
               ($o | keys - repo_override_fields) as $foreign
               # The renderer drops an empty reference, so only a typed
               # override can carry one, a rerequest's fields included.
-              | ( [$o | to_entries[] | select(.value == "" or .value == null) | .key]
+              | ( [$o | del(.[$foreign[]]) | to_entries[] | select(.value == "" or .value == null) | .key]
                   + [$o.rerequest | objects | to_entries[] | select(.value == "") | "rerequest.\(.key)"]
                 ) as $cleared
               | ($foreign[] | "\($rp): cannot replace \(.)"),
                 ($cleared[] | "\($rp).\(.): empty; an override replaces a field, it cannot clear one"),
-                # The rest is checked without what those already refused, so
-                # none of it is reported twice.
-                ( ($o | with_entries(select((.key | IN(repo_override_fields[]))
-                    and .value != "" and .value != null))) as $kept
-                  | ([$e | _with_override($kept) | _rendered_value_errors("")] - $own)[]
+                # The rest is checked without any field those already refused
+                # (a rerequest whole, for an empty field of its own), so none
+                # of it is reported twice.
+                ( ($foreign + [$cleared[] | split(".")[0]]) as $refused
+                  | ([$e | _with_override($o | del(.[$refused[]])) | _rendered_value_errors("")] - $own)[]
                   | "\($rp)\(.)" )
             end )
     end;
