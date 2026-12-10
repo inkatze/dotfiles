@@ -785,6 +785,8 @@ done
 read_refused "an override of who the bot is is refused at read time, not merged" '.reviewers.pr_agent.repos = {"acme/widgets": {"login_pattern": ".*"}}' pr_agent acme/widgets "pr_agent.repos.acme/widgets: cannot replace login_pattern"
 read_refused "a malformed override is refused even for another repository" '.reviewers.pr_agent.repos = {"acme/gadgets": {"rerequest": {"method": "label"}}}' pr_agent acme/widgets "pr_agent.repos.acme/gadgets.rerequest: method label needs opt_in_label"
 read_refused "two keys naming one repository are refused, never the first one read" '.reviewers.pr_agent.repos = {"Acme/Widgets": {"request_notes": "x"}, "acme/widgets": {"request_notes": "y"}}' pr_agent acme/widgets 'pr_agent.repos: "Acme/Widgets" and "acme/widgets" name one repository'
+read_refused "a key naming no repository is refused at read time" '.reviewers.pr_agent.repos = {"widgets": {"request_notes": "x"}}' pr_agent acme/widgets 'pr_agent.repos: "widgets" is no <owner>/<repo> key'
+read_refused "an override clearing a field is refused at read time, not read as cleared" '.reviewers.pr_agent.repos = {"acme/widgets": {"request_notes": ""}}' pr_agent acme/widgets "pr_agent.repos.acme/widgets.request_notes: empty; an override replaces a field, it cannot clear one"
 for entry_value in null '"x"'; do
   read_refused "a reviewer entry that is no object is refused, naming it ($entry_value)" ".reviewers.pr_agent = $entry_value" pr_agent acme/widgets "pr_agent: not an object"
 done
