@@ -717,8 +717,8 @@ grep -qxF "reviewers.pr_agent.repos: takes a | json reference" <<<"$got" \
   && ok "the template's repos reference must be typed" || ko "the template's repos reference must be typed: $got"
 got="$(schema_errors '.reviewers.pr_agent.body_marker_regex = "(" | .reviewers.pr_agent.repos = {"acme/widgets": {"request_notes": "x"}}')"
 [ "$got" = "reviewers.pr_agent.body_marker_regex: does not compile as a regex" ] \
-  && ok "an entry's own error is reported once, never against an override" \
-  || ko "an entry's own error is reported once, never against an override: $got"
+  && ok "an entry's own error is reported once, never against an override leaving its field alone" \
+  || ko "an entry's own error is reported once, never against an override leaving its field alone: $got"
 got="$(schema_errors '.reviewers.pr_agent.opt_in_label = 3 | .reviewers.pr_agent.repos = {"acme/widgets": {"opt_in_label": 4}}')"
 [ "$got" = 'reviewers.pr_agent.opt_in_label: not a string
 reviewers.pr_agent.repos.acme/widgets.opt_in_label: not a string' ] \
@@ -744,6 +744,11 @@ CASES
 got="$(schema_errors '.reviewers.pr_agent.repos = {"acme/widgets": {"rerequest": null}}')"
 [ "$got" = "reviewers.pr_agent.repos.acme/widgets.rerequest: empty; an override replaces a field, it cannot clear one" ] \
   && ok "a cleared override field is named once" || ko "a cleared override field is named once: $got"
+got="$(schema_errors '.reviewers.pr_agent.draft_policy = "never" | .reviewers.pr_agent.repos = {"acme/widgets": {"draft_policy": ""}}')"
+[ "$got" = 'reviewers.pr_agent.draft_policy: must be one of reviews-drafts, skips-drafts, got "never"
+reviewers.pr_agent.repos.acme/widgets.draft_policy: empty; an override replaces a field, it cannot clear one' ] \
+  && ok "clearing a field with an error of its own names the clearing, not the entry's error again" \
+  || ko "clearing a field with an error of its own names the clearing, not the entry's error again: $got"
 got="$(schema_errors '.reviewers.pr_agent.repos = {"acme/widgets": {"rerequest": {"method": "comment", "command": "/review", "incremental_command": ""}}}')"
 [ "$got" = "reviewers.pr_agent.repos.acme/widgets.rerequest.incremental_command: empty; an override replaces a field, it cannot clear one" ] \
   && ok "an override's empty rerequest field is refused" || ko "an override's empty rerequest field is refused: $got"

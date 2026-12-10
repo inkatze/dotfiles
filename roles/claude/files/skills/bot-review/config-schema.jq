@@ -102,7 +102,10 @@ def _is_repo:
 # renderer never approves an entry the skill would read differently.
 def _with_override($o): del(.repos) + $o;
 
-# Whether an error message, path prefix stripped, is about field $k.
+# Whether an error message, path prefix stripped, sits at field $k. A
+# cross-field message (": auto_opt_in needs opt_in_label") sits at none, so an
+# override changing one of its fields still excuses it: today every such change
+# either clears that message or raises a new one.
 def _names_field($k): startswith(".\($k):") or startswith(".\($k).");
 
 # Each override is checked as the entry it produces, so a method one
@@ -112,8 +115,8 @@ def _repos_errors($p):
   | if has("repos") | not then empty
     elif (.repos | type) != "object" then "\($p).repos: not an object"
     else
-      # Only what an override breaks: the entry's own errors are already
-      # reported against the entry.
+      # Only what an override breaks: an entry's own error is reported against
+      # the entry, and against an override only when it changes that field.
       ([$e | _with_override({}) | _rendered_value_errors("")]) as $own
       | ( .repos | keys | group_by(ascii_downcase)[] | select(length > 1)
           | "\($p).repos: \(map(tojson) | join(" and ")) name one repository" ),
