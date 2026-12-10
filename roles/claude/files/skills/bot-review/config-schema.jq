@@ -103,9 +103,9 @@ def _is_repo:
 def _with_override($o): del(.repos) + $o;
 
 # Whether an error message, path prefix stripped, sits at field $k. A
-# cross-field message (": auto_opt_in needs opt_in_label") sits at none, so an
-# override changing one of its fields still excuses it: today every such change
-# either clears that message or raises a new one.
+# cross-field message (": auto_opt_in needs opt_in_label") sits at none, so it
+# stays excused even when an override changes a field it names: today every
+# such change either clears that message or raises a new one.
 def _names_field($k): startswith(".\($k):") or startswith(".\($k).");
 
 # Each override is checked as the entry it produces, so a method one

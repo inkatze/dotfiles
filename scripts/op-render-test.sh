@@ -724,6 +724,11 @@ got="$(schema_errors '.reviewers.pr_agent.opt_in_label = 3 | .reviewers.pr_agent
 reviewers.pr_agent.repos.acme/widgets.opt_in_label: not a string' ] \
   && ok "an override swapping the entry's invalid value is reported against the override too" \
   || ko "an override swapping the entry's invalid value is reported against the override too: $got"
+got="$(schema_errors '.reviewers.pr_agent.auto_opt_in = true | .reviewers.pr_agent.repos = {"acme/widgets": {"opt_in_label": false}}')"
+[ "$got" = 'reviewers.pr_agent: auto_opt_in needs opt_in_label
+reviewers.pr_agent.repos.acme/widgets.opt_in_label: not a string' ] \
+  && ok "an entry's cross-field error stays the entry's when an override changes a field it names" \
+  || ko "an entry's cross-field error stays the entry's when an override changes a field it names: $got"
 got="$(schema_errors '.reviewers.pr_agent.repos = {"acme/widgets": {"colour": "x", "request_notes": "", "draft_policy": "never"}, "acme/gadgets": {"opt_out_label": "y"}}')"
 [ "$got" = 'reviewers.pr_agent.repos.acme/widgets: cannot replace colour
 reviewers.pr_agent.repos.acme/widgets.request_notes: empty; an override replaces a field, it cannot clear one
