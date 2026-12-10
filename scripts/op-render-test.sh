@@ -794,8 +794,16 @@ got="$(jq -c -L "$schema_dir" 'include "config-schema"; .reviewers.pr_agent.body
   || ko "an entry's own error alone is not refused at read time: $got"
 got="$(jq -c -L "$schema_dir" 'include "config-schema"; .reviewers.pr_agent.draft_policy = "never" | .reviewers.pr_agent.repos = {"acme/widgets": {"draft_policy": "never"}} | reviewer_for_repo("pr_agent"; "acme/widgets") | .draft_policy' <<<"$valid" 2>&1)" \
   && [ "$got" = '"never"' ] \
-  && ok "an override repeating the entry's own error introduces nothing and is read" \
-  || ko "an override repeating the entry's own error introduces nothing and is read: $got"
+  && ok "an override keeping the entry's own invalid value introduces nothing and is read" \
+  || ko "an override keeping the entry's own invalid value introduces nothing and is read: $got"
+while IFS='|' read -r entry override expected; do
+  read_refused "an override swapping an invalid value whose message omits it is refused ($override)" ".reviewers.pr_agent += $entry | .reviewers.pr_agent.repos = {\"acme/widgets\": $override}" pr_agent acme/widgets "pr_agent.repos.acme/widgets$expected"
+done <<'CASES'
+{"opt_in_label": "x", "auto_opt_in": "yes"}|{"auto_opt_in": "no"}|.auto_opt_in: must be true or false
+{"opt_in_label": 3}|{"opt_in_label": 4}|.opt_in_label: not a string
+{"rerequest": "x"}|{"rerequest": "y"}|.rerequest: not an object
+{"rerequest": {"method": "comment", "command": "/review", "login": 3}}|{"rerequest": {"method": "comment", "command": "/review", "login": 4}}|.rerequest.login: not a string
+CASES
 read_refused "an override adding an error to an entry with an error of its own is refused, naming only the override's" '.reviewers.pr_agent.body_marker_regex = "(" | .reviewers.pr_agent.repos = {"acme/widgets": {"draft_policy": "never"}}' pr_agent acme/widgets "pr_agent.repos.acme/widgets.draft_policy: must be one of" body_marker_regex
 read_refused "an override swapping the entry's invalid value for another invalid one is refused" '.reviewers.pr_agent.draft_policy = "never" | .reviewers.pr_agent.repos = {"acme/widgets": {"draft_policy": "sometimes"}}' pr_agent acme/widgets 'pr_agent.repos.acme/widgets.draft_policy: must be one of reviews-drafts, skips-drafts, got "sometimes"'
 [ "$(for_repo acme/widget '.rerequest.method')" = '"comment"' ] && [ "$(for_repo acme/widgets-two '.rerequest.method')" = '"comment"' ] \

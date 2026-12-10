@@ -136,7 +136,16 @@ def _repos_errors($p):
                 # (a rerequest whole, for an empty field of its own), so none
                 # of it is reported twice.
                 ( ($foreign + [$cleared[] | split(".")[0]]) as $refused
-                  | ([$e | _with_override($o | del(.[$refused[]])) | _rendered_value_errors("")] - $own)[]
+                  | ($o | del(.[$refused[]])) as $kept
+                  | [$kept | to_entries[] | select(.value != $e[.key]) | .key] as $changed
+                  # An entry's own error is excused only when it names no field
+                  # the override changes: matching message text alone would
+                  # excuse a swap between two invalid values whose message
+                  # omits the value.
+                  | [$own[] | . as $m
+                     | select([$changed[] | . as $k | $m | startswith(".\($k):") or startswith(".\($k).")] | any | not)
+                    ] as $excused
+                  | ([$e | _with_override($kept) | _rendered_value_errors("")] - $excused)[]
                   | "\($rp)\(.)" )
             end )
     end;
@@ -209,7 +218,8 @@ def review_template_errors:
 # that is no object, has a key naming no repository or two naming one, or holds
 # an override introducing an error, whichever repository it names, since the
 # file may never have passed the renderer. Errors in the entry's own field
-# values, and an override repeating one, are left to the renderer.
+# values, and an override keeping such a value unchanged, are left to the
+# renderer.
 def reviewer_for_repo($name; $repo):
   if ($repo | _is_repo | not)
   then error("\($repo | tojson) is no <owner>/<repo>")
