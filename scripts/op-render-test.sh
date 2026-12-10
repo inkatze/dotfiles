@@ -768,11 +768,11 @@ for_repo() {
 # The skill's own call, as skill-contracts.sh pins it in SKILL.md.
 [ "$(jq -c -L "$schema_dir" --arg name pr_agent --arg repo acme/widgets 'include "config-schema"; reviewer_for_repo($name; $repo)' <<<"$valid")" = "$(jq -c '.reviewers.pr_agent' <<<"$valid")" ] \
   && ok "an entry with no overrides reads as written" || ko "an entry with no overrides reads as written"
-# read_refused <label> <jq edit on a valid rendered config> <reviewer> <repository> <expected message>
+# read_refused <label> <jq edit on a valid rendered config> <reviewer> <repository> <expected message> [text the message must not hold]
 read_refused() {
   local got rc=0
   got="$(jq -c -L "$schema_dir" --arg n "$3" --arg r "$4" "include \"config-schema\"; $2 | reviewer_for_repo(\$n; \$r)" <<<"$valid" 2>&1)" || rc=$?
-  if [ "$rc" -ne 0 ] && grep -qF -- "$5" <<<"$got"; then ok "$1"; else ko "$1 (exit $rc): $got"; fi
+  if [ "$rc" -ne 0 ] && grep -qF -- "$5" <<<"$got" && { [ -z "${6:-}" ] || ! grep -qF -- "$6" <<<"$got"; }; then ok "$1"; else ko "$1 (exit $rc): $got"; fi
 }
 read_refused "an unknown reviewer name is refused" . nobody acme/widgets "no reviewer named nobody"
 read_refused "a config with no reviewers map is refused" '.reviewers = []' pr_agent acme/widgets "no reviewer named pr_agent"
@@ -788,8 +788,6 @@ read_refused "two keys naming one repository are refused, never the first one re
 for entry_value in null '"x"'; do
   read_refused "a reviewer entry that is no object is refused, naming it ($entry_value)" ".reviewers.pr_agent = $entry_value" pr_agent acme/widgets "pr_agent: not an object"
 done
-# The read refuses only what an override introduces; the entry's own errors
-# are the renderer's to refuse.
 got="$(jq -c -L "$schema_dir" 'include "config-schema"; .reviewers.pr_agent.body_marker_regex = "(" | .reviewers.pr_agent.repos = {"acme/widgets": {"request_notes": "x"}} | reviewer_for_repo("pr_agent"; "acme/widgets") | [.body_marker_regex, .request_notes]' <<<"$valid" 2>&1)" \
   && [ "$got" = '["(","x"]' ] \
   && ok "an entry's own error alone is not refused at read time" \
@@ -798,11 +796,8 @@ got="$(jq -c -L "$schema_dir" 'include "config-schema"; .reviewers.pr_agent.draf
   && [ "$got" = '"never"' ] \
   && ok "an override repeating the entry's own error introduces nothing and is read" \
   || ko "an override repeating the entry's own error introduces nothing and is read: $got"
-read_refused "an override adding an error to an entry with its own is refused" '.reviewers.pr_agent.body_marker_regex = "(" | .reviewers.pr_agent.repos = {"acme/widgets": {"draft_policy": "never"}}' pr_agent acme/widgets "pr_agent.repos.acme/widgets.draft_policy: must be one of"
-got="$(jq -c -L "$schema_dir" 'include "config-schema"; .reviewers.pr_agent.body_marker_regex = "(" | .reviewers.pr_agent.repos = {"acme/widgets": {"draft_policy": "never"}} | reviewer_for_repo("pr_agent"; "acme/widgets")' <<<"$valid" 2>&1)" || true
-grep -qF body_marker_regex <<<"$got" \
-  && ko "a refused override's message never names the entry's own error: $got" \
-  || ok "a refused override's message never names the entry's own error"
+read_refused "an override adding an error to an entry with an error of its own is refused, naming only the override's" '.reviewers.pr_agent.body_marker_regex = "(" | .reviewers.pr_agent.repos = {"acme/widgets": {"draft_policy": "never"}}' pr_agent acme/widgets "pr_agent.repos.acme/widgets.draft_policy: must be one of" body_marker_regex
+read_refused "an override swapping the entry's invalid value for another invalid one is refused" '.reviewers.pr_agent.draft_policy = "never" | .reviewers.pr_agent.repos = {"acme/widgets": {"draft_policy": "sometimes"}}' pr_agent acme/widgets 'pr_agent.repos.acme/widgets.draft_policy: must be one of reviews-drafts, skips-drafts, got "sometimes"'
 [ "$(for_repo acme/widget '.rerequest.method')" = '"comment"' ] && [ "$(for_repo acme/widgets-two '.rerequest.method')" = '"comment"' ] \
   && ok "an override applies to its own repository only, never one sharing a prefix" \
   || ko "an override applies to its own repository only, never one sharing a prefix"
