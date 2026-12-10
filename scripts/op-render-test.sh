@@ -788,6 +788,21 @@ read_refused "two keys naming one repository are refused, never the first one re
 for entry_value in null '"x"'; do
   read_refused "a reviewer entry that is no object is refused, naming it ($entry_value)" ".reviewers.pr_agent = $entry_value" pr_agent acme/widgets "pr_agent: not an object"
 done
+# The read refuses only what an override introduces; the entry's own errors
+# are the renderer's to refuse.
+got="$(jq -c -L "$schema_dir" 'include "config-schema"; .reviewers.pr_agent.body_marker_regex = "(" | .reviewers.pr_agent.repos = {"acme/widgets": {"request_notes": "x"}} | reviewer_for_repo("pr_agent"; "acme/widgets") | [.body_marker_regex, .request_notes]' <<<"$valid" 2>&1)" \
+  && [ "$got" = '["(","x"]' ] \
+  && ok "an entry's own error alone is not refused at read time" \
+  || ko "an entry's own error alone is not refused at read time: $got"
+got="$(jq -c -L "$schema_dir" 'include "config-schema"; .reviewers.pr_agent.draft_policy = "never" | .reviewers.pr_agent.repos = {"acme/widgets": {"draft_policy": "never"}} | reviewer_for_repo("pr_agent"; "acme/widgets") | .draft_policy' <<<"$valid" 2>&1)" \
+  && [ "$got" = '"never"' ] \
+  && ok "an override repeating the entry's own error introduces nothing and is read" \
+  || ko "an override repeating the entry's own error introduces nothing and is read: $got"
+read_refused "an override adding an error to an entry with its own is refused" '.reviewers.pr_agent.body_marker_regex = "(" | .reviewers.pr_agent.repos = {"acme/widgets": {"draft_policy": "never"}}' pr_agent acme/widgets "pr_agent.repos.acme/widgets.draft_policy: must be one of"
+got="$(jq -c -L "$schema_dir" 'include "config-schema"; .reviewers.pr_agent.body_marker_regex = "(" | .reviewers.pr_agent.repos = {"acme/widgets": {"draft_policy": "never"}} | reviewer_for_repo("pr_agent"; "acme/widgets")' <<<"$valid" 2>&1)" || true
+grep -qF body_marker_regex <<<"$got" \
+  && ko "a refused override's message never names the entry's own error: $got" \
+  || ok "a refused override's message never names the entry's own error"
 [ "$(for_repo acme/widget '.rerequest.method')" = '"comment"' ] && [ "$(for_repo acme/widgets-two '.rerequest.method')" = '"comment"' ] \
   && ok "an override applies to its own repository only, never one sharing a prefix" \
   || ko "an override applies to its own repository only, never one sharing a prefix"
