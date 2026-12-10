@@ -205,10 +205,11 @@ def review_template_errors:
 # The entry a PR in $repo (<owner>/<repo>) is read with: the named entry, each
 # field its override for that repository names replaced whole.
 # A $repo no override key could name (empty, a URL, an unfilled placeholder)
-# is refused, never read as a repository with no override. So is a `repos` map
-# with an error an override introduces, whichever repository it names, since
-# the file may never have passed the renderer. The entry's own errors, and an
-# override repeating one, are left to the renderer.
+# is refused, never read as a repository with no override. So is a `repos`
+# that is no object, has a key naming no repository or two naming one, or holds
+# an override introducing an error, whichever repository it names, since the
+# file may never have passed the renderer. Errors in the entry's own field
+# values, and an override repeating one, are left to the renderer.
 def reviewer_for_repo($name; $repo):
   if ($repo | _is_repo | not)
   then error("\($repo | tojson) is no <owner>/<repo>")
