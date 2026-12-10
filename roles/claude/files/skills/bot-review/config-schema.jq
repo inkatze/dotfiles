@@ -102,6 +102,9 @@ def _is_repo:
 # renderer never approves an entry the skill would read differently.
 def _with_override($o): del(.repos) + $o;
 
+# Whether an error message, path prefix stripped, is about field $k.
+def _names_field($k): startswith(".\($k):") or startswith(".\($k).");
+
 # Each override is checked as the entry it produces, so a method one
 # repository takes still finds the fields it needs.
 def _repos_errors($p):
@@ -142,9 +145,7 @@ def _repos_errors($p):
                   # the override changes: matching message text alone would
                   # excuse a swap between two invalid values whose message
                   # omits the value.
-                  | [$own[] | . as $m
-                     | select([$changed[] | . as $k | $m | startswith(".\($k):") or startswith(".\($k).")] | any | not)
-                    ] as $excused
+                  | [$own[] | select(. as $m | $changed | any(. as $k | $m | _names_field($k)) | not)] as $excused
                   | ([$e | _with_override($kept) | _rendered_value_errors("")] - $excused)[]
                   | "\($rp)\(.)" )
             end )

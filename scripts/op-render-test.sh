@@ -719,6 +719,11 @@ got="$(schema_errors '.reviewers.pr_agent.body_marker_regex = "(" | .reviewers.p
 [ "$got" = "reviewers.pr_agent.body_marker_regex: does not compile as a regex" ] \
   && ok "an entry's own error is reported once, never against an override" \
   || ko "an entry's own error is reported once, never against an override: $got"
+got="$(schema_errors '.reviewers.pr_agent.opt_in_label = 3 | .reviewers.pr_agent.repos = {"acme/widgets": {"opt_in_label": 4}}')"
+[ "$got" = 'reviewers.pr_agent.opt_in_label: not a string
+reviewers.pr_agent.repos.acme/widgets.opt_in_label: not a string' ] \
+  && ok "an override swapping the entry's invalid value is reported against the override too" \
+  || ko "an override swapping the entry's invalid value is reported against the override too: $got"
 got="$(schema_errors '.reviewers.pr_agent.repos = {"acme/widgets": {"colour": "x", "request_notes": "", "draft_policy": "never"}, "acme/gadgets": {"opt_out_label": "y"}}')"
 [ "$got" = 'reviewers.pr_agent.repos.acme/widgets: cannot replace colour
 reviewers.pr_agent.repos.acme/widgets.request_notes: empty; an override replaces a field, it cannot clear one
@@ -806,6 +811,19 @@ done <<'CASES'
 {"rerequest": "x"}|{"rerequest": "y"}|.rerequest: not an object
 {"rerequest": {"method": "comment", "command": "/review", "login": 3}}|{"rerequest": {"method": "comment", "command": "/review", "login": 4}}|.rerequest.login: not a string
 CASES
+while IFS='|' read -r entry override; do
+  got="$(jq -c -L "$schema_dir" "include \"config-schema\"; .reviewers.pr_agent += $entry | .reviewers.pr_agent.repos = {\"acme/widgets\": $override} | reviewer_for_repo(\"pr_agent\"; \"acme/widgets\") | has(\"repos\")" <<<"$valid" 2>&1)" \
+    && [ "$got" = false ] \
+    && ok "an override leaving the entry's own error as it was is read ($override)" \
+    || ko "an override leaving the entry's own error as it was is read ($override): $got"
+done <<'CASES'
+{"opt_in_label": 3}|{"opt_in_label": 3}
+{"rerequest": "x"}|{"rerequest": "x"}
+{"rerequest": {"method": "comment", "command": "/review", "login": 3}}|{"rerequest": {"login": 3, "command": "/review", "method": "comment"}}
+{"auto_opt_in": true}|{"auto_opt_in": true}
+{"auto_opt_in": true}|{"request_notes": "n"}
+CASES
+read_refused "an override changing a field brings back the entry's own error about it" '.reviewers.pr_agent.rerequest = {"method": "label"} | .reviewers.pr_agent.repos = {"acme/widgets": {"rerequest": {"method": "label", "login": "z"}}}' pr_agent acme/widgets "pr_agent.repos.acme/widgets.rerequest: method label needs opt_in_label"
 read_refused "an override adding an error to an entry with an error of its own is refused, naming only the override's" '.reviewers.pr_agent.body_marker_regex = "(" | .reviewers.pr_agent.repos = {"acme/widgets": {"draft_policy": "never"}}' pr_agent acme/widgets "pr_agent.repos.acme/widgets.draft_policy: must be one of" body_marker_regex
 read_refused "an override swapping the entry's invalid value for another invalid one is refused" '.reviewers.pr_agent.draft_policy = "never" | .reviewers.pr_agent.repos = {"acme/widgets": {"draft_policy": "sometimes"}}' pr_agent acme/widgets 'pr_agent.repos.acme/widgets.draft_policy: must be one of reviews-drafts, skips-drafts, got "sometimes"'
 [ "$(for_repo acme/widget '.rerequest.method')" = '"comment"' ] && [ "$(for_repo acme/widgets-two '.rerequest.method')" = '"comment"' ] \
