@@ -108,6 +108,7 @@
       "Bash(git push * --de*)",
       "Bash(git push -d *)",
       "Bash(git push * -d *)",
+      "Bash(git push * -d)",
       "Read(~/.ssh/**)",
       "Read(~/.config/gh/**)",
       "Read(~/.git-credentials)",
