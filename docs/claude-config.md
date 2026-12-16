@@ -129,6 +129,23 @@ Where the hub needs them durably, their layer is this repo's per-repo
 flag after the pane id (`-a` kills every other pane) or a `;` (tmux's own
 command separator) prompts instead.
 
+The global deny list carries only the part of planwright's mission-control
+deny floor (its `config/mission-control-settings.json`) that is safe in every
+session: the `git push` forms that delete a remote branch, Read denies on
+credential paths, and the MCP `create_branch` tool. It adds one rule the floor
+lacks, `Bash(git push * -d)`: a trailing `-d` (`git push origin feat -d`)
+deletes too, and the floor's patterns miss it. `mc-posture.sh` refuses
+mission control unless every floor entry is in some loaded settings layer,
+and it checks the installed release's floor while a running hub keeps the
+profile it was launched with, so an entry a planwright update adds fails the
+check until the hub relaunches or another layer carries it. Tracking these
+lets a playbook run restore them into a rebuilt live file; dropping one
+reopens that gap. The rest of the floor (`git checkout`, `switch`, `reset`,
+`stash`, `rebase` and the like) stays in planwright's profile on purpose: a
+deny here overrides every allow in every session, so it would block ordinary
+git everywhere. After a planwright update, copy a new floor entry here only if
+it is safe in an interactive session.
+
 The hub relays planwright reports to a session on another host with one exact
 `ssh ... planwright-relay '<tmux paste>'` rule, no wildcard, since any extra
 word would run on the remote side. `planwright-relay` is an alias from the
