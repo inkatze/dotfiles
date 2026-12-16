@@ -102,6 +102,18 @@
     "ask": [
       "Bash(tmux kill-pane -t %* -*)",
       "Bash(tmux kill-pane *;*)"
+    ],
+    "deny": [
+      "Bash(git push --de*)",
+      "Bash(git push * --de*)",
+      "Bash(git push -d *)",
+      "Bash(git push * -d *)",
+      "Read(~/.ssh/**)",
+      "Read(~/.config/gh/**)",
+      "Read(~/.git-credentials)",
+      "Read(~/.netrc)",
+      "Read(~/.claude/.credentials*)",
+      "mcp__*__create_branch"
     ]
   }
 }
