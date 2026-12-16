@@ -102,7 +102,8 @@
       "feedback_reaction": "{{ op://__OP_VAULT__/__OP_ITEM__/pr_agent_feedback_reaction }}",
       "errored_review_regex": "{{ op://__OP_VAULT__/__OP_ITEM__/pr_agent_errored_review_regex }}",
       "quota_refusal_regex": "{{ op://__OP_VAULT__/__OP_ITEM__/pr_agent_quota_refusal_regex }}",
-      "request_notes": "{{ op://__OP_VAULT__/__OP_ITEM__/pr_agent_request_notes }}"
+      "request_notes": "{{ op://__OP_VAULT__/__OP_ITEM__/pr_agent_request_notes }}",
+      "repos": "{{ op://__OP_VAULT__/__OP_ITEM__/pr_agent_repos | json }}"
     },
     "work-review": {
       "login_pattern": "{{ op://__OP_WORK_VAULT__/__OP_WORK_ITEM__/work_review_login_pattern }}",
