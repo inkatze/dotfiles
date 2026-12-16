@@ -132,7 +132,9 @@ command separator) prompts instead.
 The global deny list carries only the part of planwright's mission-control
 deny floor (its `config/mission-control-settings.json`) that is safe in every
 session: the `git push` forms that delete a remote branch, Read denies on
-credential paths, and the MCP `create_branch` tool. `mc-posture.sh` refuses
+credential paths, and the MCP `create_branch` tool. It adds one rule the floor
+lacks, `Bash(git push * -d)`: a trailing `-d` (`git push origin feat -d`)
+deletes too, and the floor's patterns miss it. `mc-posture.sh` refuses
 mission control unless every floor entry is in some loaded settings layer,
 and it checks the installed release's floor while a running hub keeps the
 profile it was launched with, so an entry a planwright update adds fails the
