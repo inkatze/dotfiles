@@ -158,8 +158,8 @@ planwright's profiles cover only the sessions it launches with `--settings`.
 workers. planwright's worker profile keeps it prompting because a URL can
 carry data out, and an allow here overrides that in every session, since
 allow lists union across layers. `curl`, `wget` and a `gh api` call that
-writes still prompt. Do not add `Bash(sed -n:*)`, `Bash(git log:*)`, `Bash(git diff:*)` or
-`Bash(git show:*)` to quiet plain reads: Claude Code already runs their read
+writes still prompt. Do not add `Bash(sed -n:*)`, `Bash(git log:*)`,
+`Bash(git diff:*)` or `Bash(git show:*)` to quiet plain reads: Claude Code already runs their read
 forms unprompted, and such a prefix rule also approves the forms that write
 (`sed -n 'w out'`, `git log --output=out`), which it otherwise prompts for. A
 read that still prompts is usually `cd <dir outside the worktree> && ...` or
