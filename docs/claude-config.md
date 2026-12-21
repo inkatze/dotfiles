@@ -135,8 +135,11 @@ work alone: the `git push` forms that delete a remote branch, Read denies on
 credential paths, Edit denies on state no session should edit by hand
 (planwright's core and decision stores, step and session records, generated
 worker settings, and the plugin cache), and the MCP `create_branch` tool. The
-Edit denies that open with `//**/` match those paths in any repository, so
-the edit tools also refuse planwright's own `.claude/steps/` test fixtures.
+Edit denies that open with `//**/` match those paths anywhere on disk and in
+every session. That includes dispatched workers, which planwright's own worker
+profile exempts from the `.claude/steps/` rule: here a worker records steps
+through planwright's scripts only, and the edit tools also refuse planwright's
+step-record test fixtures.
 The list adds one rule the floor lacks, `Bash(git push * -d)`: a trailing
 `-d` (`git push origin feat -d`) deletes too, and the floor's patterns miss
 it. `mc-posture.sh` refuses
