@@ -154,18 +154,28 @@ public rule names no host. The alias exists only after that config renders.
 The read-only rules stay global for the same reason the hub rules exist:
 planwright's profiles cover only the sessions it launches with `--settings`.
 
-`WebFetch` is allowed globally, the operator's choice for research-heavy
-workers. planwright's worker profile keeps it prompting because a URL can
-carry data out, and an allow here overrides that in every session, since
-allow lists union across layers. `curl`, `wget` and a `gh api` call that
-writes still prompt. Do not add `Bash(sed -n:*)`, `Bash(git log:*)`,
-`Bash(git diff:*)` or `Bash(git show:*)` to quiet plain reads: Claude Code already runs their read
-forms unprompted, and such a prefix rule also approves the forms that write
-(`sed -n 'w out'`, `git log --output=out`), which it otherwise prompts for. A
-read that still prompts is usually `cd <dir outside the worktree> && ...` or
-a command using a shell variable. No general rule fixes either (adding a
-folder to `permissions.additionalDirectories` covers a `cd` there, but only
-that folder), so write the read with a literal absolute path instead.
+`WebFetch` is allowed globally, the operator's choice for research workers,
+which run across the program's repositories, so no per-repo layer covers
+them. planwright's worker profile leaves it out because a URL can carry data
+out; allow lists union across layers, so this rule fills that gap in every
+session, work repositories included, while any layer's `ask` or `deny` for
+it still wins. The exposure accepted: a prompt-injected session can read a
+file the global `cat` allow reaches and no Read deny covers (the token and
+key files under `~/.config/dotfiles/` among them) and send it out with no
+prompt. In worker sessions `curl`, `wget` and a `gh api` call that writes
+keep their prompt; elsewhere `defaultMode` decides them. To revert, drop the
+rule here and delete it from each live `~/.claude/settings.json` by hand,
+since the merge keeps live-only rules.
+
+Do not add `Bash(sed -n:*)`, `Bash(git log:*)`, `Bash(git diff:*)` or
+`Bash(git show:*)` to quiet plain reads. Measured on Claude Code 2.1.353,
+their read forms already run unprompted, and such a prefix rule also
+approves the forms that write (`sed -n 'w out'`, `git log --output=out`),
+which otherwise prompt. A read that still prompts is usually a `cd` outside
+the session's working directories followed by a read, or a command using a
+shell variable. No general rule fixes either (a folder named in
+`permissions.additionalDirectories` covers a `cd` into that folder only), so
+write the read with a literal absolute path instead.
 
 The `review-state.sh` and `review-backend-run.sh` rules exist because a review
 skill runs these helpers many times a run, and an unattended worker's prompt
