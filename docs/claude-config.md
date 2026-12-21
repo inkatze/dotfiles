@@ -170,19 +170,22 @@ out; allow lists union across layers, so this rule fills that gap in every
 session, work repositories included, while any layer's `ask` or `deny` for
 it still wins. The exposure accepted: a prompt-injected session can read a
 file the global read allows (`cat`, `grep`, `jq` and the rest) reach and no
-Read deny covers (the key files under `~/.config/dotfiles/` among them) and
-send it out with no prompt. In worker sessions `curl`, `wget` and a `gh api`
+Read deny covers (key files under `~/.config/dotfiles/` such as
+`cubic-api-key` among them) and send it out with no prompt. In worker sessions `curl`, `wget` and a `gh api`
 call that writes keep their prompt; elsewhere `defaultMode` decides them. To
 revert, drop the rule here and delete it from each live
 `~/.claude/settings.json` by hand, since the merge keeps live-only rules.
 
 The Read deny on `~/.config/dotfiles/op-service-account-token` narrows that
 exposure for the most sensitive file there: it opens every 1Password item the
-service account can read, and Claude Code also refuses a Bash read of a
-Read-denied path. Only scripts read it, run as processes Claude Code does not
-inspect, so the deny breaks none of them. Do not widen it to the other key
-files without checking their readers: `/panel-review`'s cubic reviewer reads
-`cubic-api-key` through a Bash command a deny would refuse.
+service account can read. Measured on Claude Code 2.1.353, a Read deny also
+refused `head` and `grep` reading the denied path by its literal absolute
+path; a glob or a recursive read was not measured, so treat the deny as
+narrowing, not closing, the path. Only scripts read the token, run as
+processes Claude Code does not inspect, so the deny breaks none of them. Do
+not widen it to the other key files without checking their readers:
+`/panel-review`'s cubic reviewer reads `cubic-api-key` through a Bash
+command a deny could refuse.
 
 Do not add `Bash(sed -n:*)`, `Bash(git log:*)`, `Bash(git diff:*)` or
 `Bash(git show:*)` to quiet plain reads. Measured on Claude Code 2.1.353,
