@@ -154,6 +154,18 @@ public rule names no host. The alias exists only after that config renders.
 The read-only rules stay global for the same reason the hub rules exist:
 planwright's profiles cover only the sessions it launches with `--settings`.
 
+`WebFetch` is allowed globally, the operator's choice for research-heavy
+workers. planwright's worker profile keeps it prompting because a URL can
+carry data out, and an allow here overrides that in every session, since
+allow lists union across layers. `curl`, `wget` and `gh api` still prompt.
+Do not add `Bash(sed -n:*)`, `Bash(git log:*)`, `Bash(git diff:*)` or
+`Bash(git show:*)` to quiet plain reads: Claude Code already runs their read
+forms unprompted, and such a prefix rule also approves the forms that write
+(`sed -n 'w out'`, `git log --output=out`), which it otherwise prompts for. A
+read that still prompts is usually `cd <dir outside the worktree> && ...` or
+a command using a shell variable; neither is a rule away from fixed, so write
+the read with an absolute path instead.
+
 The `review-state.sh` and `review-backend-run.sh` rules exist because a review
 skill runs these helpers many times a run, and an unattended worker's prompt
 can wait hours for an answer. They are per verb, never the whole script:

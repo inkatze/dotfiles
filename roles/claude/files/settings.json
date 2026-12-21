@@ -97,7 +97,8 @@
       "Bash(stat:*)",
       "Bash(tail:*)",
       "Bash(tmux kill-pane -t %*)",
-      "Bash(wc:*)"
+      "Bash(wc:*)",
+      "WebFetch"
     ],
     "ask": [
       "Bash(tmux kill-pane -t %* -*)",
