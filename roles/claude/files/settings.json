@@ -115,6 +115,7 @@
       "Read(~/.git-credentials)",
       "Read(~/.netrc)",
       "Read(~/.claude/.credentials*)",
+      "Read(~/.config/dotfiles/op-service-account-token)",
       "mcp__*__create_branch"
     ]
   }
