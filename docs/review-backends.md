@@ -113,8 +113,12 @@ mise's registry offers one backend for it (`npm:@google/gemini-cli`). The npm
 backend needs no node of the host's: measured with a throwaway `MISE_DATA_DIR`
 and no node on PATH, `mise install npm:<pkg>` bootstraps its own.
 
-The backend scripts resolve the CLI with `mise which gemini`, which never finds
-a Homebrew copy.
+The role links that file as mise's global config only where
+`~/.config/mise/config.toml` is absent or already its link. A host with a file
+of its own there loads the shared pins only inside `$HOME`, through a
+`~/.config/mise.toml` link an earlier run left, and not at all without one; the
+role reports the file it left alone. The backend scripts resolve the CLI from
+`$HOME` with `mise which gemini`, which never finds a Homebrew copy.
 
 Upstream now supports the CLI only for enterprise Gemini Code Assist and paid
 API keys, and points everyone else to the Antigravity CLI.
