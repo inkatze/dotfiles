@@ -97,7 +97,8 @@
       "Bash(stat:*)",
       "Bash(tail:*)",
       "Bash(tmux kill-pane -t %*)",
-      "Bash(wc:*)"
+      "Bash(wc:*)",
+      "WebFetch"
     ],
     "ask": [
       "Bash(tmux kill-pane -t %* -*)",
@@ -114,6 +115,7 @@
       "Read(~/.git-credentials)",
       "Read(~/.netrc)",
       "Read(~/.claude/.credentials*)",
+      "Read(~/.config/dotfiles/op-service-account-token)",
       "mcp__*__create_branch",
       "Edit(~/.claude/plugins/data/*/core/**)",
       "Edit(~/.claude/planwright/*/core/**)",

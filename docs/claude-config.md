@@ -140,9 +140,10 @@ every session. That includes dispatched workers, which planwright's own worker
 profile exempts from the `.claude/steps/` rule: here a worker records steps
 through planwright's scripts only, and the edit tools also refuse planwright's
 step-record test fixtures.
-The list adds one rule the floor lacks, `Bash(git push * -d)`: a trailing
-`-d` (`git push origin feat -d`) deletes too, and the floor's patterns miss
-it. `mc-posture.sh` refuses
+The list adds two rules the floor lacks: `Bash(git push * -d)`, since a
+trailing `-d` (`git push origin feat -d`) deletes too and the floor's
+patterns miss it, and the service account token's Read deny (below, with the
+`WebFetch` allow). `mc-posture.sh` refuses
 mission control unless every floor entry is in some loaded settings layer,
 and it checks the installed release's floor while a running hub keeps the
 profile it was launched with, so an entry a planwright update adds fails the
@@ -161,6 +162,40 @@ word would run on the remote side. `planwright-relay` is an alias from the
 public rule names no host. The alias exists only after that config renders.
 The read-only rules stay global for the same reason the hub rules exist:
 planwright's profiles cover only the sessions it launches with `--settings`.
+
+`WebFetch` is allowed globally, the operator's choice for research workers,
+which run across the program's repositories, so no per-repo layer covers
+them. planwright's worker profile leaves it out because a URL can carry data
+out; allow lists union across layers, so this rule fills that gap in every
+session, work repositories included, while any layer's `ask` or `deny` for
+it still wins. The exposure accepted: a prompt-injected session can read a
+file the global read allows (`cat`, `grep`, `jq` and the rest) reach and no
+Read deny covers (key files under `~/.config/dotfiles/` such as
+`cubic-api-key` among them) and send it out with no prompt. In worker sessions `curl`, `wget` and a `gh api`
+call that writes keep their prompt; elsewhere `defaultMode` decides them. To
+revert, drop the rule here and delete it from each live
+`~/.claude/settings.json` by hand, since the merge keeps live-only rules.
+
+The Read deny on `~/.config/dotfiles/op-service-account-token` narrows that
+exposure for the most sensitive file there: it opens every 1Password item the
+service account can read. Measured on Claude Code 2.1.353, a Read deny also
+refused `head` and `grep` reading the denied path by its literal absolute
+path; a glob or a recursive read was not measured, so treat the deny as
+narrowing, not closing, the path. Only scripts read the token, run as
+processes Claude Code does not inspect, so the deny breaks none of them. Do
+not widen it to the other key files without checking their readers:
+`/panel-review`'s cubic reviewer reads `cubic-api-key` through a Bash
+command a deny could refuse.
+
+Do not add `Bash(sed -n:*)`, `Bash(git log:*)`, `Bash(git diff:*)` or
+`Bash(git show:*)` to quiet plain reads. Measured on Claude Code 2.1.353,
+their read forms already run unprompted, and such a prefix rule also
+approves the forms that write (`sed -n 'w out'`, `git log --output=out`),
+which otherwise prompt. A read that still prompts is usually a `cd` outside
+the session's working directories followed by a read, or a command using a
+shell variable. No general rule fixes either (a folder named in
+`permissions.additionalDirectories` covers a `cd` into that folder only), so
+write the read with a literal absolute path instead.
 
 The `review-state.sh` and `review-backend-run.sh` rules exist because a review
 skill runs these helpers many times a run, and an unattended worker's prompt
