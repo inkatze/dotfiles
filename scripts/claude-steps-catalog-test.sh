@@ -51,10 +51,11 @@ run_role() {
   local home="$1"
   shift
   # Become off, whatever the caller's environment says: sudo would reset HOME
-  # and aim the role at a real home. Fact injection off, as the repo's
+  # and aim the role at a real home. Its password prompt off too, or a caller's
+  # ANSIBLE_BECOME_ASK_PASS hangs the play unseen. Fact injection off, as the repo's
   # ansible.cfg (unread from $work) has it, so a bare ansible_env fails here too.
   # The output format pinned, since the cases match one-line refusal messages.
-  (cd "$work" && env -u ANSIBLE_CONFIG HOME="$home" ANSIBLE_BECOME=false ANSIBLE_INJECT_FACT_VARS=false ANSIBLE_PIPELINING=true \
+  (cd "$work" && env -u ANSIBLE_CONFIG HOME="$home" ANSIBLE_BECOME=false ANSIBLE_BECOME_ASK_PASS=false ANSIBLE_INJECT_FACT_VARS=false ANSIBLE_PIPELINING=true \
     ANSIBLE_STDOUT_CALLBACK=ansible.builtin.default ANSIBLE_CALLBACK_RESULT_FORMAT=json \
     ansible-playbook "$play" "$@" >"$work/out" 2>&1)
   grep -q 'PLAY RECAP' "$work/out" || { echo "FAIL[harness]: no recap"; sed 's/^/    /' "$work/out" | tail -20; exit 1; }
