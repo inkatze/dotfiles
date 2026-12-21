@@ -65,10 +65,9 @@ a backend silently, because its variance is why the run exists.
   codex on Linux). Not authed: `Codex CLI needs auth; run 'codex login'`.
 - **gemini**: `fish -c 'cd ~; mise which gemini'` resolves, and `GEMINI_API_KEY` is
   set or `~/.gemini/.api-key` is non-empty at mode 600 or 400 (the invocation
-  below enforces both). Missing on macOS: `Gemini CLI not installed; mise run
-  osx will install via Brewfile 'gemini-cli'`; on Linux: `Gemini CLI not
-  installed; mise run linux will install it (pinned in
-  roles/linux/files/mise/linux.toml)`. No key: `Gemini CLI needs auth; run
+  below enforces both). Missing: `Gemini CLI not installed; mise run
+  environments will install it (pinned in
+  roles/environments/files/mise.toml)`. No key: `Gemini CLI needs auth; run
   'mise run osx' (macOS) or 'mise run linux' (Linux) to sync from 1Password,
   or set GEMINI_API_KEY manually`. On a headless host the sync reads the
   service-account token, which can reach only the dedicated vault.

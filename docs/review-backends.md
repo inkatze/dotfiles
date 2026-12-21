@@ -17,9 +17,8 @@ chosen automatically.
 | Alias | Backend | CLI comes from | Key comes from |
 |---|---|---|---|
 | `work` | `codex` | `Brewfile` (`cask "codex"`) | `codex login`, interactive |
-| `personal`, `alt` | `gemini` | `Brewfile` (`brew "gemini-cli"`) | `scripts/claude-gemini-auth-sync.sh` |
-| `server` | `gemini` | mise, pinned in `roles/linux/files/mise/linux.toml` | same script, service-account path |
-| `offload` | `gemini` | mise, pinned in `roles/osx/files/mise-offload/offload.toml` ([offload-host.md](offload-host.md)) | same script, service-account path |
+| `personal`, `alt` | `gemini` | mise, pinned in `roles/environments/files/mise.toml` | `scripts/claude-gemini-auth-sync.sh` |
+| `server`, `offload` | `gemini` | same pin | same script, service-account path |
 
 The cubic.dev CLI, run as `--backends reviewer:cubic`, is pinned for every
 platform in `roles/environments/files/mise.toml` through mise's npm backend,
@@ -104,15 +103,21 @@ The fallback direction matters too: an unresolved alias must resolve to
 `work`, matching `playbook.sh`, because `work` is the host that does not write
 an alias file.
 
-## The Linux CLI comes from mise
+## The Gemini CLI comes from mise
 
-apt has no gemini package and mise's registry offers one backend for it
-(`npm:@google/gemini-cli`). That backend looks like it needs a node the
-`linux` role does not install, since `roles/environments` owns the node pin
-and runs later. It does not: measured with a throwaway `MISE_DATA_DIR` and no
-node on PATH, `mise install npm:<pkg>` bootstraps its own node. The first cut
-split the pin from its install across two roles to route around an ordering
-problem that does not exist.
+One pin in `roles/environments/files/mise.toml` serves every host, installed
+by `mise run environments`. Homebrew disabled its `gemini-cli` formula on
+2026-12-18 as unsupported upstream, and a disabled formula fails the whole
+`brew bundle`, so the Brewfile cannot carry it. apt has no gemini package, and
+mise's registry offers one backend for it (`npm:@google/gemini-cli`). The npm
+backend needs no node of the host's: measured with a throwaway `MISE_DATA_DIR`
+and no node on PATH, `mise install npm:<pkg>` bootstraps its own.
+
+The backend scripts resolve the CLI with `mise which gemini`, which never finds
+a Homebrew copy.
+
+Upstream now supports the CLI only for enterprise Gemini Code Assist and paid
+API keys, and points everyone else to the Antigravity CLI.
 
 ## The key sync is cross-platform
 
