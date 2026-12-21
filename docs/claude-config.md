@@ -160,7 +160,8 @@ them. planwright's worker profile leaves it out because a URL can carry data
 out; allow lists union across layers, so this rule fills that gap in every
 session, work repositories included, while any layer's `ask` or `deny` for
 it still wins. The exposure accepted: a prompt-injected session can read a
-file the global `cat` allow reaches and no Read deny covers (the token and
+file the global read allows (`cat`, `grep`, `jq` and the rest) reach and no
+Read deny covers (the token and
 key files under `~/.config/dotfiles/` among them) and send it out with no
 prompt. In worker sessions `curl`, `wget` and a `gh api` call that writes
 keep their prompt; elsewhere `defaultMode` decides them. To revert, drop the
