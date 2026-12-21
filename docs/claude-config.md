@@ -161,9 +161,8 @@ out; allow lists union across layers, so this rule fills that gap in every
 session, work repositories included, while any layer's `ask` or `deny` for
 it still wins. The exposure accepted: a prompt-injected session can read a
 file the global read allows (`cat`, `grep`, `jq` and the rest) reach and no
-Read deny covers (the token and
-key files under `~/.config/dotfiles/` among them) and send it out with no
-prompt. In worker sessions `curl`, `wget` and a `gh api` call that writes
+Read deny covers (the token and key files under `~/.config/dotfiles/` among
+them) and send it out with no prompt. In worker sessions `curl`, `wget` and a `gh api` call that writes
 keep their prompt; elsewhere `defaultMode` decides them. To revert, drop the
 rule here and delete it from each live `~/.claude/settings.json` by hand,
 since the merge keeps live-only rules.
