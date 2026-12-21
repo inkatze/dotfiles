@@ -157,14 +157,15 @@ planwright's profiles cover only the sessions it launches with `--settings`.
 `WebFetch` is allowed globally, the operator's choice for research-heavy
 workers. planwright's worker profile keeps it prompting because a URL can
 carry data out, and an allow here overrides that in every session, since
-allow lists union across layers. `curl`, `wget` and `gh api` still prompt.
-Do not add `Bash(sed -n:*)`, `Bash(git log:*)`, `Bash(git diff:*)` or
+allow lists union across layers. `curl`, `wget` and a `gh api` call that
+writes still prompt. Do not add `Bash(sed -n:*)`, `Bash(git log:*)`, `Bash(git diff:*)` or
 `Bash(git show:*)` to quiet plain reads: Claude Code already runs their read
 forms unprompted, and such a prefix rule also approves the forms that write
 (`sed -n 'w out'`, `git log --output=out`), which it otherwise prompts for. A
 read that still prompts is usually `cd <dir outside the worktree> && ...` or
-a command using a shell variable; neither is a rule away from fixed, so write
-the read with an absolute path instead.
+a command using a shell variable. No general rule fixes either (adding a
+folder to `permissions.additionalDirectories` covers a `cd` there, but only
+that folder), so write the read with a literal absolute path instead.
 
 The `review-state.sh` and `review-backend-run.sh` rules exist because a review
 skill runs these helpers many times a run, and an unattended worker's prompt
