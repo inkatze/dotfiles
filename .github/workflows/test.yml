@@ -400,8 +400,8 @@ jobs:
 
       # Do not cache ~/Library/Caches/Homebrew. Besides bottles it holds the
       # package metadata, which HOMEBREW_NO_AUTO_UPDATE never refreshes, so a
-      # restore older than the runner image plans downgrades; and the links brew
-      # moved aside, which make it fail the next time it moves the same one.
+      # restore older than the runner image plans downgrades; and links brew moved
+      # aside, where a restored absolute one makes moving it again fail.
       - name: Install brew dependencies
         if: runner.os == 'macOS' && matrix.brew_deps != ''
         timeout-minutes: 15
