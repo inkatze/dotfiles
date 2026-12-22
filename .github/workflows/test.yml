@@ -398,15 +398,10 @@ jobs:
           curl https://mise.run | sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
-      - name: Cache Homebrew downloads
-        if: runner.os == 'macOS'
-        uses: actions/cache@v4
-        with:
-          path: ~/Library/Caches/Homebrew
-          key: ${{ runner.os }}-brew-${{ hashFiles('Brewfile', 'Brewfile.*') }}
-          restore-keys: |
-            ${{ runner.os }}-brew-
-
+      # Do not cache ~/Library/Caches/Homebrew. Besides bottles it holds the
+      # package metadata, which HOMEBREW_NO_AUTO_UPDATE never refreshes, so a
+      # restore older than the runner image plans downgrades; and links brew moved
+      # aside, where a restored absolute one makes moving it again fail.
       - name: Install brew dependencies
         if: runner.os == 'macOS' && matrix.brew_deps != ''
         timeout-minutes: 15
