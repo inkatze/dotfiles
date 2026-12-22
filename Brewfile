@@ -70,7 +70,9 @@ brew "mysql@8.0"
 brew "postgresql@18"
 
 # AI tools (panel review / pairing backends)
-brew "gemini-cli"
+# No gemini-cli here: Homebrew disabled the formula, which fails the whole
+# `brew bundle`. mise installs it on every host
+# (roles/environments/files/mise.toml).
 cask "codex"
 # The outbound secret scan those backends run before any egress. Global so the
 # scan runs in any repo, not only one that pins it through mise.

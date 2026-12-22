@@ -41,3 +41,9 @@ usage = "5.0.0"
 # terms); scripts/cubic-postinstall-optout-test.sh fails on a version bump
 # until the new install scripts and license are re-read.
 "npm:@cubic-dev-ai/cli" = "1.14.2"
+
+# The Gemini CLI, the default /panel-review and /code-review backend off the
+# work host. Here because Homebrew disabled its formula and apt has no
+# package, which leaves npm as the one route to every platform; mise's
+# registry maps the short name to `npm:@google/gemini-cli`.
+gemini = "0.54.4"

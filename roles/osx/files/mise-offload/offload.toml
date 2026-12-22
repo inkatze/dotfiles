@@ -37,10 +37,6 @@ gitleaks = "8.30.0"
 # openssl, icu, readline or uuid, so it builds with the Command Line Tools alone.
 postgres = "16.15"
 
-# The /panel-review and /code-review backend, which the owner's Homebrew need
-# not carry; mise bootstraps the node its npm backend runs on.
-gemini = "0.54.4"
-
 # A localhost Redis for a test suite's CI, built from source by the mise plugin
 # in the work account (no TLS, no Homebrew libraries); installed by
 # roles/osx/tasks/offload-redis.yml rather than the shared loop, which runs

@@ -137,7 +137,7 @@ cmd_preflight() {
   else echo "gitleaks=missing: the outbound-prompt guard cannot scan the prompt"; rc=1; fi
   if [ "$backend" = gemini ]; then
     if g="$(gemini_bin 2> /dev/null)" && [ -n "$g" ] && [ -x "$g" ]; then echo "gemini=ok"
-    else echo "gemini=missing: Gemini CLI not installed; mise run osx or mise run linux installs it"; rc=1; fi
+    else echo "gemini=missing: Gemini CLI not installed; mise run environments installs it"; rc=1; fi
     if [ -n "${GEMINI_API_KEY:-}" ]; then echo "key=env"
     else
       local k="$HOME/.gemini/.api-key"
@@ -216,7 +216,7 @@ cmd_gemini() {
     || die "gitleaks flagged the outbound prompt; stopping before egress"
 
   local gbin ndir
-  gbin="$(gemini_bin)" && [ -x "$gbin" ] || die "gemini binary not found; mise run osx or mise run linux installs it"
+  gbin="$(gemini_bin)" && [ -x "$gbin" ] || die "gemini binary not found; mise run environments installs it"
   ndir="$(node_dir)" && case "$ndir" in /*) true ;; *) false ;; esac || die "node not found for the gemini CLI"
   if [ -z "${GEMINI_API_KEY:-}" ]; then
     local k="$HOME/.gemini/.api-key"
