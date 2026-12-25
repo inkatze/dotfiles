@@ -226,8 +226,8 @@ replaces it with a real file.
 
 **No repository has a runner here, and none may get one in this account.** A job
 can read whatever its account can, so a runner must not share an account with a
-signing key, and the playbook creates one in the work account. `osx_runner_repos` and
-`osx_runner_instances` are empty for that reason, and
+signing key, and the playbook creates such a key in the work account.
+`osx_runner_repos` and `osx_runner_instances` are empty for that reason, and
 `~/.config/dotfiles/runner-repos` must stay absent or empty too. planwright's
 and this repository's macOS jobs run on GitHub's own machines. Two repository
 variables would send them here instead, to wait for a runner that is not
@@ -244,8 +244,9 @@ repository's Actions runner settings. The play still removes hand-set runner
 crontab lines (see Existing runners) and installs the runner scripts, since the
 Redis and PostgreSQL gates start through them.
 
-The rest of this section describes what the play does for a repository that is
-listed, once that role change exists. The play (`roles/osx/tasks/offload-runner.yml`) sets up a self-hosted
+The rest of this section describes what the play does for a listed repository.
+It does so today, in the account that holds the key, so list none before that
+role change. The play (`roles/osx/tasks/offload-runner.yml`) sets up a self-hosted
 runner for each repository in `osx_runner_repos`, plus any
 `owner/repo` lines in `~/.config/dotfiles/runner-repos` (private names stay
 out of the repo). One runner per repository by default, `osx_runner_instances`
