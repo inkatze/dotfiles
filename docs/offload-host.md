@@ -235,13 +235,15 @@ there: keep `MAC_FLEET_ONLINE` unset in this repository, and
 `PLANWRIGHT_MAC_RUNNER` at anything but `self-hosted` in planwright. Bringing a
 runner back first needs an account of its own that holds no key.
 
-Emptying the lists stops the play from adding a runner but removes nothing: a
-runner already on the Mac is stopped by hand (see Keeping it running), and its
-directory and registration stay until deleted. The play still installs the
-runner scripts, since the Redis and PostgreSQL gates start through them.
+Emptying the lists stops the play from adding a runner but does not remove one:
+a runner already on the Mac is stopped by hand (see Keeping it running). Its
+directory stays until deleted, and its registration until removed in the
+repository's Actions runner settings. The play still removes hand-set runner
+crontab lines (see Existing runners) and installs the runner scripts, since the
+Redis and PostgreSQL gates start through them.
 
 The rest of this section describes what the play does for a repository that is
-listed. The play (`roles/osx/tasks/offload-runner.yml`) sets up a self-hosted
+listed, which needs the role pointed at that other account first. The play (`roles/osx/tasks/offload-runner.yml`) sets up a self-hosted
 runner for each repository in `osx_runner_repos`, plus any
 `owner/repo` lines in `~/.config/dotfiles/runner-repos` (private names stay
 out of the repo). One runner per repository by default, `osx_runner_instances`
@@ -289,7 +291,7 @@ defaults; bump both together.
   Stopping a runner now means stopping its gate and the caffeinate above it:
   `pkill -f 'runner-gate.sh <runner-dir>'` as well as the pid file's process.
   The same `caffeinate -i` wrapper covers the redis and postgres gates.
-  `-i` does not stop the maintenance sleep that froze all four runners and
+  `-i` does not stop the maintenance sleep that froze every runner and
   failed a running job, so each runner's job-started hook also starts
   `/usr/bin/caffeinate -s -w <worker pid>` once it accepts a job: the system stays
   awake (on AC power only) for exactly the job's lifetime, the assertion ends
@@ -362,7 +364,7 @@ defaults; bump both together.
   login with admin on the repository:
 
   ```fish
-  gh api -X PUT repos/inkatze/dotfiles/actions/permissions/fork-pr-contributor-approval -f approval_policy=all_external_contributors
+  gh api -X PUT repos/<owner>/<repo>/actions/permissions/fork-pr-contributor-approval -f approval_policy=all_external_contributors
   ```
 
 - **Logs:** `~/.cache/dotfiles-runner-<owner>-<repo>.{out,err}` (cron's own
@@ -416,7 +418,7 @@ A test suite reads these; the defaults need nothing set:
 | `REDIS_DATABASE` | `0` (the default) |
 | `REDIS_SSL` | unset or `false`: no TLS |
 
-A job on a runner here exports the password from the file at run time and never
+A suite run on this Mac exports the password from the file at run time and never
 writes it into a tracked file or a workflow:
 
 ```sh
