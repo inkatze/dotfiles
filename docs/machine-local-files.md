@@ -212,4 +212,6 @@ on 1Password.com, since the CLI cannot delete one.
 Optional, read by `roles/osx/tasks/offload-runner.yml` on the offload host:
 extra `owner/repo` names (one per line, `#` comments) to register a runner
 for, beyond `osx_runner_repos` in the role defaults. It exists so private
-repository names stay out of this public repo. Written by hand.
+repository names stay out of this public repo. Written by hand. Keep it absent
+or empty while the offload account holds a signing key: a runner must not share
+an account with one ([offload-host.md](offload-host.md#github-actions-runners)).

@@ -265,8 +265,8 @@ units = [t for t in tasks if t["name"] == "Fix the runner instances"]
 if not units or "osx_runner_instances" not in str(units[0]):
     bad.append("runner instances do not come from osx_runner_instances")
 defaults = yaml.safe_load(open(f"{sys.argv[1]}/roles/osx/defaults/main.yml"))
-if defaults.get("osx_runner_instances", {}).get("inkatze/planwright") != 4:
-    bad.append("planwright is not set to four instances")
+if defaults.get("osx_runner_repos") != [] or defaults.get("osx_runner_instances") != {}:
+    bad.append("a repository has a runner by default, in the account that holds a signing key")
 for t in tasks:
     if ("ansible.builtin.cron" in t or "ansible.builtin.copy" in t or "ansible.builtin.lineinfile" in t) \
             and "osx_runner_all_repos" in str(t):

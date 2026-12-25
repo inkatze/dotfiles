@@ -294,9 +294,9 @@ osx_offload_brew_bin: /opt/homebrew/bin
 osx_offload_op_item: dotfiles-lan-ssh
 osx_offload_sshd_dropin: 050-dotfiles-hardening.conf
 
-# The Mac as a self-hosted GitHub Actions runner, in the offload account only:
-# one runner per repository, each its own directory, started from the account's
-# crontab (it has no launchd user domain).
+# Self-hosted GitHub Actions runners on the Mac, in the offload account only.
+# None is configured (osx_runner_repos). A configured repository gets its own
+# directory, started from the account's crontab (it has no launchd user domain).
 # Version and checksum move together; the checksum is the one in that release's
 # notes (https://github.com/actions/runner/releases).
 osx_runner_version: 2.338.2
@@ -343,15 +343,14 @@ osx_runner_job_path_prefix: "{{ osx_runner_npm_prefix }}/bin:{{ osx_runner_node_
 osx_runner_test_jobs: >-
   {{ [1, ((ansible_facts.processor_vcpus | default(ansible_facts.processor_cores | default(1))) | int) // 2] | max }}
 
-# Repositories whose names this repo already carries. Private ones come from
-# the machine-local file below, one owner/repo per line (# comments allowed).
-osx_runner_repos:
-  - inkatze/planwright
-  - inkatze/dotfiles
+# Empty on purpose: a runner's jobs can read whatever its account can, so a
+# runner must never share an account with a signing key, and the offload account
+# has one. The same holds for a private repository in the machine-local file
+# below, one owner/repo per line (# comments allowed).
+osx_runner_repos: []
 # How many runner instances a repository gets; absent means one. An instance
 # beyond the first is its own directory `<owner>-<repo>-<n>` and registration.
-osx_runner_instances:
-  inkatze/planwright: 4
+osx_runner_instances: {}
 osx_runner_repos_file: "{{ ansible_facts.env.HOME }}/.config/dotfiles/runner-repos"
 
 # No new job starts until the keyboard and mouse have been idle this long,
