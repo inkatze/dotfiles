@@ -265,8 +265,23 @@ units = [t for t in tasks if t["name"] == "Fix the runner instances"]
 if not units or "osx_runner_instances" not in str(units[0]):
     bad.append("runner instances do not come from osx_runner_instances")
 defaults = yaml.safe_load(open(f"{sys.argv[1]}/roles/osx/defaults/main.yml"))
-if defaults.get("osx_runner_instances", {}).get("inkatze/planwright") != 4:
-    bad.append("planwright is not set to four instances")
+if defaults.get("osx_runner_repos") != [] or defaults.get("osx_runner_instances") != {}:
+    bad.append("the runner lists are not empty: no runner may share the account that holds a signing key")
+import jinja2
+units_t = jinja2.Environment().from_string(units[0]["ansible.builtin.set_fact"]["osx_runner_units"])
+def slugs(repos, instances):
+    out = units_t.render(osx_runner_all_repos=repos, osx_runner_instances=instances,
+                         osx_runner_root="/r", osx_runner_name="offload-mac-ci")
+    return [u["slug"] for u in yaml.safe_load(out)]
+if slugs([], {}) != [] or slugs(["o/a", "o/b"], {"o/a": 2}) != ["o-a", "o-a-2", "o-b"]:
+    bad.append("the runner units do not follow the lists")
+for name in ("Create the runner download directory", "Download the runner release",
+             "Require the system jq the job-started hook reads payloads with", "Install the runners' node"):
+    if not any(t["name"] == name and t.get("when") == "osx_runner_units | length > 0" for t in tasks):
+        bad.append(f"runs with no runner configured: {name}")
+scripts = [t for t in tasks if t["name"] == "Install the runner gate and start scripts"]
+if not scripts or "when" in scripts[0]:
+    bad.append("the scripts the Redis and PostgreSQL gates start through are not always installed")
 for t in tasks:
     if ("ansible.builtin.cron" in t or "ansible.builtin.copy" in t or "ansible.builtin.lineinfile" in t) \
             and "osx_runner_all_repos" in str(t):
@@ -285,7 +300,7 @@ if reg["ansible.builtin.command"].get("creates") != "{{ item.item.item.dir }}/.r
 if "offload-mac-ci" not in defaults["osx_runner_labels"].split(",") or "mac-fleet" not in defaults["osx_runner_labels"].split(","):
     bad.append("labels lack mac-fleet or offload-mac-ci")
 if defaults["osx_runner_name"] != "offload-mac-ci" or "osx_runner_name" not in str(units[0]):
-    bad.append("runner names do not follow the live offload-mac-ci, -2, -3, -4")
+    bad.append("runner names do not start at offload-mac-ci")
 if "--work" not in argv or argv[argv.index("--work") + 1] != "_work.noindex":
     bad.append("registration does not put the work directory under .noindex")
 wd = [t for t in tasks if t["name"] == "Keep each runner's work directory out of Spotlight"]
@@ -310,7 +325,6 @@ if len(jobs) != 1 or not jobs[0]["ansible.builtin.lineinfile"]["path"].endswith(
     bad.append("no single .env line setting PLANWRIGHT_TEST_JOBS")
 elif not (at("Register each unregistered runner") < at(jobs[0]["name"]) < at("Start each runner's gate at boot")):
     bad.append("PLANWRIGHT_TEST_JOBS not written after registration and before the gates")
-import jinja2
 tmpl = jinja2.Environment().from_string(str(defaults["osx_runner_test_jobs"]))
 def jobs_for(cores):
     return int(tmpl.render(ansible_facts={"processor_vcpus": cores}, item={"repo": "o/r"}).strip())

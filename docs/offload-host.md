@@ -224,11 +224,33 @@ replaces it with a real file.
 
 ## GitHub Actions runners
 
-The play (`roles/osx/tasks/offload-runner.yml`) turns the work account into a
-self-hosted runner for the repositories in `osx_runner_repos`, plus any
+**No repository has a runner here, and none may get one in this account.** A job
+can read whatever its account can, so a runner must not share an account with a
+signing key, and the playbook creates such a key in the work account.
+`osx_runner_repos` and `osx_runner_instances` are empty for that reason, and
+`~/.config/dotfiles/runner-repos` must stay absent or empty too. planwright's
+and this repository's macOS jobs run on GitHub's own machines. Two repository
+variables would send them here instead, to wait for a runner that is not
+there: keep `MAC_FLEET_ONLINE` unset in this repository, and
+`PLANWRIGHT_MAC_RUNNER` at anything but `self-hosted` in planwright. Bringing a
+runner back first needs an account of its own, with none of the work account's
+keys or tokens in it, and a role change: the play sets up the runners and creates the signing key in the same
+account, whichever one that is.
+
+Emptying the lists stops the play from adding a runner but does not remove one:
+a runner already on the Mac is stopped by hand (see Keeping it running). Its
+directory stays until deleted, and its registration until removed in the
+repository's Actions runner settings. The play still removes hand-set runner
+crontab lines (see Existing runners) and installs the runner scripts, since the
+Redis and PostgreSQL gates start through them.
+
+The rest of this section describes what the play does for a listed repository.
+It does so today, in the account that holds the key, so list none before that
+role change. The play (`roles/osx/tasks/offload-runner.yml`) sets up a self-hosted
+runner for each repository in `osx_runner_repos`, plus any
 `owner/repo` lines in `~/.config/dotfiles/runner-repos` (private names stay
 out of the repo). One runner per repository by default, `osx_runner_instances`
-giving a repository more (planwright has four): the first in
+giving a repository more: the first in
 `~/actions-runners/<owner>-<repo>`, the rest in `<owner>-<repo>-2` and so on,
 named `offload-mac-ci`, `offload-mac-ci-2`, ..., all labelled `self-hosted`,
 `macOS`, `mac-fleet` and `offload-mac-ci`, each kept running by the work
@@ -245,7 +267,8 @@ defaults; bump both together.
   running copy) and does nothing when it already runs, so a re-check never
   disturbs a job. The gate outlives the cron job and any ssh session. The
   crontab lines carry no `%`, which cron reads as a newline. To stop a runner,
-  remove its two `dotfiles runner` lines from `crontab -e`, then kill the pid in
+  remove its two `#Ansible: dotfiles runner` comments and the job under each from
+  `crontab -e` (a job left behind starts it again), then kill the pid in
   `~/.cache/dotfiles-runner-<slug>.pid` and its gate (see Staying awake).
 - **Yielding.** `runner-gate.sh` starts the runner in `--once` mode, only while
   the keyboard and mouse have been still for `osx_runner_idle_seconds` and the
@@ -272,7 +295,7 @@ defaults; bump both together.
   Stopping a runner now means stopping its gate and the caffeinate above it:
   `pkill -f 'runner-gate.sh <runner-dir>'` as well as the pid file's process.
   The same `caffeinate -i` wrapper covers the redis and postgres gates.
-  `-i` does not stop the maintenance sleep that froze all four runners and
+  `-i` does not stop the maintenance sleep that froze every runner and
   failed a running job, so each runner's job-started hook also starts
   `/usr/bin/caffeinate -s -w <worker pid>` once it accepts a job: the system stays
   awake (on AC power only) for exactly the job's lifetime, the assertion ends
@@ -305,13 +328,13 @@ defaults; bump both together.
   and leaves a `_work` symlink the runner follows; it does nothing while a job
   runs, and the next play run catches up.
 - **Existing runners.** A directory with a `.runner` file is never
-  re-registered, so the stopgap's four planwright runners keep their
-  registrations and names (`offload-mac-ci`, `-2`, `-3`, `-4`); the play only
-  adds the hook, `.env`, `.path`, gate and the Spotlight-skipping work directory. It removes the stopgap's hand-set
+  re-registered, so a listed repository's existing runners keep their
+  registrations and names; the play only
+  adds the hook, `.env`, `.path`, gate and the Spotlight-skipping work directory. It removes hand-set
   `@reboot` lines (tagged `# offload-mac-ci-...-runner`), which start `run.sh`
   bare, then schedules the gates. A listener those lines already started keeps
-  running until stopped: before the first play run, stop each stopgap listener
-  while no job runs (`pkill -f 'actions-runners/inkatze-planwright.*Runner.Listener'`),
+  running until stopped: before the first play run, stop each such listener
+  while no job runs (`pkill -f 'actions-runners/<owner>-<repo>.*Runner.Listener'`),
   or the new gate's listener will collide with it.
 - **Job-started hook.** No fork's code may run here. Per runner instance the play
   installs `~/.local/bin/runner-hook-<slug>.sh` (the instance's directory name) beside a `.repo` file
@@ -345,7 +368,7 @@ defaults; bump both together.
   login with admin on the repository:
 
   ```fish
-  gh api -X PUT repos/inkatze/dotfiles/actions/permissions/fork-pr-contributor-approval -f approval_policy=all_external_contributors
+  gh api -X PUT repos/<owner>/<repo>/actions/permissions/fork-pr-contributor-approval -f approval_policy=all_external_contributors
   ```
 
 - **Logs:** `~/.cache/dotfiles-runner-<owner>-<repo>.{out,err}` (cron's own
@@ -399,7 +422,7 @@ A test suite reads these; the defaults need nothing set:
 | `REDIS_DATABASE` | `0` (the default) |
 | `REDIS_SSL` | unset or `false`: no TLS |
 
-A job on a runner here exports the password from the file at run time and never
+A suite run on this Mac exports the password from the file at run time and never
 writes it into a tracked file or a workflow:
 
 ```sh
