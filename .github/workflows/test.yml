@@ -31,9 +31,10 @@ jobs:
     # label. A main push that queues waits for the Mac, which gates no merge;
     # timeout-minutes bounds only the run, not that wait. The Mac route is also
     # gated on the repository variable MAC_FLEET_ONLINE being exactly 'true'.
-    # Keep it unset: no runner is registered for this repository, so a job sent
-    # there would wait forever (docs/offload-host.md says why). Unset or any
-    # other value keeps main's lint on macos-latest.
+    # Keep it unset: a runner must not share the Mac account that holds a
+    # signing key, so none is set up, and a job sent there would only queue until
+    # GitHub fails it (docs/offload-host.md). Unset or any other value keeps
+    # main's lint on macos-latest.
     runs-on: >-
       ${{ github.repository == 'inkatze/dotfiles'
       && github.event_name == 'push'

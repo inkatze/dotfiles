@@ -226,14 +226,16 @@ replaces it with a real file.
 
 **No repository has a runner here, and none may get one in this account.** A job
 can read whatever its account can, so a runner must not share an account with a
-signing key, and the work account has one (setup step 7). `osx_runner_repos` and
+signing key, and the playbook creates one in the work account. `osx_runner_repos` and
 `osx_runner_instances` are empty for that reason, and
 `~/.config/dotfiles/runner-repos` must stay absent or empty too. planwright's
 and this repository's macOS jobs run on GitHub's own machines. Two repository
 variables would send them here instead, to wait for a runner that is not
 there: keep `MAC_FLEET_ONLINE` unset in this repository, and
 `PLANWRIGHT_MAC_RUNNER` at anything but `self-hosted` in planwright. Bringing a
-runner back first needs an account of its own that holds no key.
+runner back first needs an account of its own that holds no key, and a role
+change: the play sets up the runners and creates the signing key in the same
+account, whichever one that is.
 
 Emptying the lists stops the play from adding a runner but does not remove one:
 a runner already on the Mac is stopped by hand (see Keeping it running). Its
@@ -243,7 +245,7 @@ crontab lines (see Existing runners) and installs the runner scripts, since the
 Redis and PostgreSQL gates start through them.
 
 The rest of this section describes what the play does for a repository that is
-listed, which needs the role pointed at that other account first. The play (`roles/osx/tasks/offload-runner.yml`) sets up a self-hosted
+listed, once that role change exists. The play (`roles/osx/tasks/offload-runner.yml`) sets up a self-hosted
 runner for each repository in `osx_runner_repos`, plus any
 `owner/repo` lines in `~/.config/dotfiles/runner-repos` (private names stay
 out of the repo). One runner per repository by default, `osx_runner_instances`
@@ -326,10 +328,10 @@ defaults; bump both together.
 - **Existing runners.** A directory with a `.runner` file is never
   re-registered, so a listed repository's existing runners keep their
   registrations and names; the play only
-  adds the hook, `.env`, `.path`, gate and the Spotlight-skipping work directory. It removes the stopgap's hand-set
+  adds the hook, `.env`, `.path`, gate and the Spotlight-skipping work directory. It removes hand-set
   `@reboot` lines (tagged `# offload-mac-ci-...-runner`), which start `run.sh`
   bare, then schedules the gates. A listener those lines already started keeps
-  running until stopped: before the first play run, stop each stopgap listener
+  running until stopped: before the first play run, stop each such listener
   while no job runs (`pkill -f 'actions-runners/<owner>-<repo>.*Runner.Listener'`),
   or the new gate's listener will collide with it.
 - **Job-started hook.** No fork's code may run here. Per runner instance the play
