@@ -229,10 +229,11 @@ can read whatever its account can, so a runner must not share an account with a
 signing key, and the work account has one (setup step 7). `osx_runner_repos` and
 `osx_runner_instances` are empty for that reason, and
 `~/.config/dotfiles/runner-repos` must stay absent or empty too. planwright's
-and this repository's macOS jobs run on GitHub's own machines; keep the
-`MAC_FLEET_ONLINE` repository variable unset, or a push to this repository's
-`main` waits for a runner that does not exist. Bringing one back first needs an
-account of its own that holds no key.
+and this repository's macOS jobs run on GitHub's own machines. Two repository
+variables would send them here instead, to wait for a runner that is not
+there: keep `MAC_FLEET_ONLINE` unset in this repository, and
+`PLANWRIGHT_MAC_RUNNER` at anything but `self-hosted` in planwright. Bringing a
+runner back first needs an account of its own that holds no key.
 
 Emptying the lists stops the play from adding a runner but removes nothing: a
 runner already on the Mac is stopped by hand (see Keeping it running), and its
