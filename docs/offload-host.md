@@ -233,8 +233,8 @@ and this repository's macOS jobs run on GitHub's own machines. Two repository
 variables would send them here instead, to wait for a runner that is not
 there: keep `MAC_FLEET_ONLINE` unset in this repository, and
 `PLANWRIGHT_MAC_RUNNER` at anything but `self-hosted` in planwright. Bringing a
-runner back first needs an account of its own that holds no key, and a role
-change: the play sets up the runners and creates the signing key in the same
+runner back first needs an account of its own, with none of the work account's
+keys or tokens in it, and a role change: the play sets up the runners and creates the signing key in the same
 account, whichever one that is.
 
 Emptying the lists stops the play from adding a runner but does not remove one:
@@ -267,7 +267,8 @@ defaults; bump both together.
   running copy) and does nothing when it already runs, so a re-check never
   disturbs a job. The gate outlives the cron job and any ssh session. The
   crontab lines carry no `%`, which cron reads as a newline. To stop a runner,
-  remove its two `dotfiles runner` lines from `crontab -e`, then kill the pid in
+  remove its two `#Ansible: dotfiles runner` comments and the job under each from
+  `crontab -e` (a job left behind starts it again), then kill the pid in
   `~/.cache/dotfiles-runner-<slug>.pid` and its gate (see Staying awake).
 - **Yielding.** `runner-gate.sh` starts the runner in `--once` mode, only while
   the keyboard and mouse have been still for `osx_runner_idle_seconds` and the
