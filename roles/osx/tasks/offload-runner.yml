@@ -1,9 +1,10 @@
 ---
 
-# The offload host as a self-hosted GitHub Actions runner, one runner per
-# repository, all in the work account's home and crontab: no sudo, no
-# Homebrew, nothing of the owner's. runner-gate.sh holds the yield-to-the-owner
-# rule (docs/offload-host.md).
+# Self-hosted GitHub Actions runners for the listed repositories, all in the
+# work account's home and crontab: no sudo, no Homebrew, nothing of the owner's.
+# The list is empty while that account holds a signing key; the shared scripts
+# are installed anyway, for the Redis and PostgreSQL gates. runner-gate.sh holds
+# the yield-to-the-owner rule (docs/offload-host.md).
 
 - name: Read the machine-local runner repository list
   ansible.builtin.slurp:
@@ -30,8 +31,7 @@
 
 # One unit per runner instance: a repository's first is `<owner>-<repo>`, the
 # next `<owner>-<repo>-2` and so on, each its own directory and registration,
-# named as the planwright stopgap's live runners are (`offload-mac-ci`, `-2`, ...)
-# so an adopted directory and a fresh one agree.
+# named `offload-mac-ci`, `-2`, ... so an adopted directory and a fresh one agree.
 - name: Fix the runner instances
   ansible.builtin.set_fact:
     osx_runner_units: >-
@@ -47,16 +47,22 @@
       {{ out }}
   tags: [osx, offload, runner]
 
-- name: Create the runner directories
+- name: Create the shared script directories
   ansible.builtin.file:
     path: "{{ item }}"
     state: directory
     mode: "0755"
   loop:
-    - "{{ osx_runner_root }}"
-    - "{{ osx_runner_root }}/_download"
     - "{{ ansible_facts.env.HOME }}/.cache"
     - "{{ ansible_facts.env.HOME }}/.local/bin"
+  tags: [osx, offload, runner]
+
+- name: Create the runner download directory
+  ansible.builtin.file:
+    path: "{{ osx_runner_root }}/_download"
+    state: directory
+    mode: "0755"
+  when: osx_runner_units | length > 0
   tags: [osx, offload, runner]
 
 - name: Create each runner's own npm prefix
@@ -76,6 +82,7 @@
     dest: "{{ osx_runner_root }}/_download/runner-{{ osx_runner_version }}.tar.gz"
     checksum: "sha256:{{ osx_runner_sha256 }}"
     mode: "0644"
+  when: osx_runner_units | length > 0
   tags: [osx, offload, runner]
 
 - name: Install the runner gate and start scripts
@@ -116,6 +123,7 @@
     path: /usr/bin/jq
   register: osx_runner_system_jq
   failed_when: not osx_runner_system_jq.stat.exists
+  when: osx_runner_units | length > 0
   tags: [osx, offload, runner]
 
 # The hook refuses every job that is not the runner's own repository's, push or
@@ -207,6 +215,7 @@
     creates: "{{ osx_runner_node_bin }}/node"
   environment:
     PATH: "{{ osx_offload_mise_bin | dirname }}:{{ osx_runner_system_path }}"
+  when: osx_runner_units | length > 0
   tags: [osx, offload, runner]
 
 # Spotlight indexed the runners' checkouts and loaded the Mac while its owner

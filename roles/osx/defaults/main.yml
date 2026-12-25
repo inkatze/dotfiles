@@ -294,9 +294,9 @@ osx_offload_brew_bin: /opt/homebrew/bin
 osx_offload_op_item: dotfiles-lan-ssh
 osx_offload_sshd_dropin: 050-dotfiles-hardening.conf
 
-# Self-hosted GitHub Actions runners on the Mac, in the offload account only.
-# None is configured (osx_runner_repos). A configured repository gets its own
-# directory, started from the account's crontab (it has no launchd user domain).
+# Self-hosted GitHub Actions runners on the Mac. None is configured, and none may
+# be while the play's account holds a signing key (osx_runner_repos). A runner
+# starts from the account's crontab (it has no launchd user domain).
 # Version and checksum move together; the checksum is the one in that release's
 # notes (https://github.com/actions/runner/releases).
 osx_runner_version: 2.338.2
