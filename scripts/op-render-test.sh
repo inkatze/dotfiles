@@ -1356,31 +1356,80 @@ printf '10\n' >"$bound"
 run "$sandbox/tpl/planwright.yml.tpl" dotfiles-planwright-overlay "$sandbox/ov.yml"
 expect_failed "a template with no bound line" "no fleet_host_max_live_workers line"
 
-echo "31. the Claude settings fragment: allow rules from the work item, nothing else"
+echo "31. the Claude settings fragment: allow rules and the auto mode environment from the work item, nothing else"
 new_sandbox
 frag_tpl="$repo/roles/claude/files/claude-settings-work.json.tpl"
 frag="$HOME/.config/dotfiles/claude-settings-work.json"
 export OP_STUB_WORK_ITEM="$sandbox/work-item.json"
 export DOTFILES_OP_WORK_ACCOUNT=work.example.com DOTFILES_OP_WORK_VAULT="Work Vault" DOTFILES_OP_WORK_ITEM=work-item
-printf '%s\n' 'claude_permissions_allow=["mcp__work__read","Bash(ls:*)"]' | to_item "$OP_STUB_WORK_ITEM"
+# settings_item <allow> <environment>: the stubbed work item's two fields.
+settings_item() {
+  printf '%s\n' "claude_permissions_allow=$1" "claude_automode_environment=$2" | to_item "$OP_STUB_WORK_ITEM"
+}
+allow='["mcp__work__read","Bash(ls:*)"]'
+environment='["first entry","second entry"]'
+settings_item "$allow" "$environment"
 run --work-account "$frag_tpl" work-item "$frag"
-[ "$rc" -eq 0 ] && [ "$(jq -c . "$frag" 2>/dev/null)" = '{"permissions":{"allow":["mcp__work__read","Bash(ls:*)"]}}' ] \
-  && ok "renders the allow list typed" || ko "renders the allow list typed ($log)"
+[ "$rc" -eq 0 ] && [ "$(jq -cS . "$frag" 2>/dev/null)" = "{\"autoMode\":{\"environment\":$environment},\"permissions\":{\"allow\":$allow}}" ] \
+  && ok "renders both lists typed" || ko "renders both lists typed ($log, $(jq -c . "$frag" 2>/dev/null))"
 [ "$(mode_of "$frag")" = 600 ] && ok "fragment written at 0600" || ko "fragment mode $(mode_of "$frag")"
-printf '%s\n' 'claude_permissions_allow=' | to_item "$OP_STUB_WORK_ITEM"
+settings_item "$allow" ""
 run --work-account "$frag_tpl" work-item "$frag"
-[ "$rc" -eq 0 ] && [ "$(jq -c . "$frag")" = '{}' ] && ok "an empty field renders an empty fragment" || ko "an empty field ($log)"
+[ "$rc" -eq 0 ] && [ "$(jq -c . "$frag")" = "{\"permissions\":{\"allow\":$allow}}" ] \
+  && ok "an empty environment field leaves autoMode out" || ko "an empty environment field ($log)"
+settings_item "" "$environment"
+run --work-account "$frag_tpl" work-item "$frag"
+[ "$rc" -eq 0 ] && [ "$(jq -c . "$frag")" = "{\"autoMode\":{\"environment\":$environment}}" ] \
+  && ok "an empty allow field leaves permissions out" || ko "an empty allow field ($log)"
+settings_item "" ""
+run --work-account "$frag_tpl" work-item "$frag"
+[ "$rc" -eq 0 ] && [ "$(jq -c . "$frag")" = '{}' ] && ok "empty fields render an empty fragment" || ko "empty fields ($log)"
 for bad in '"mcp__work__read"|must be a list of rules' '{"allow":[]}|must be a list of rules' \
   '[""]|must be a non-empty string' '["  "]|must be a non-empty string' '[1]|must be a non-empty string'; do
-  printf 'claude_permissions_allow=%s\n' "${bad%%|*}" | to_item "$OP_STUB_WORK_ITEM"
+  settings_item "${bad%%|*}" "$environment"
   run --work-account "$frag_tpl" work-item "$frag"
   expect_failed "an allow value of ${bad%%|*}" "${bad#*|}"
 done
+# Whether blank text parses as null or is an error depends on the jq version, so
+# that case checks only that the refusal names the environment.
+for bad in '"first entry"|autoMode.environment: must be a list' '{"environment":[]}|autoMode.environment: must be a list' \
+  'null|autoMode.environment: must be a list' 'false|autoMode.environment: must be a list' \
+  '[""]|autoMode.environment[0]: must be a non-empty string' '["first entry","  "]|autoMode.environment[1]: must be a non-empty string' \
+  '[1]|autoMode.environment[0]: must be a non-empty string' '   |environment' \
+  'first entry|claude_automode_environment does not hold valid JSON'; do
+  settings_item "$allow" "${bad%%|*}"
+  run --work-account "$frag_tpl" work-item "$frag"
+  expect_failed "an environment value of '${bad%%|*}'" "${bad#*|}"
+done
 [ "$(jq -c . "$frag")" = '{}' ] && [ "$(mode_of "$frag")" = 600 ] \
   && ok "refused renders left the previous fragment alone" || ko "a refused render touched the fragment"
-printf '%s\n' 'other=x' | to_item "$OP_STUB_WORK_ITEM"
+settings_item "$allow" '[]'
 run --work-account "$frag_tpl" work-item "$frag"
-expect_failed "a work item without the field" "the item has no field claude_permissions_allow"
+[ "$rc" -eq 0 ] && [ "$(jq -c '.autoMode' "$frag")" = '{"environment":[]}' ] \
+  && ok "an empty list renders, for the merge to ignore" || ko "an empty environment list ($log)"
+mkdir -p "$sandbox/settings-work"
+for extra in '"allow": ["x"]' '"soft_deny": ["x"]'; do
+  printf '{"autoMode": {%s}}\n' "$extra" >"$sandbox/settings-work/claude-settings-work.json.tpl"
+  run --work-account "$sandbox/settings-work/claude-settings-work.json.tpl" work-item "$sandbox/extra.json"
+  expect_failed "a template setting autoMode ${extra%%:*}" "only environment may be set"
+done
+# An item that has the rules but not yet the environment field: the run fails
+# naming the field, and neither the rendered rules nor the live list is lost.
+settings_item "$allow" ""
+run --work-account "$frag_tpl" work-item "$frag"
+cp "$frag" "$sandbox/frag-before"
+printf 'claude_permissions_allow=%s\n' '["mcp__work__read"]' | to_item "$OP_STUB_WORK_ITEM"
+run --work-account "$frag_tpl" work-item "$frag"
+expect_failed "a work item without the environment field" "the item has no field claude_automode_environment"
+cmp -s "$sandbox/frag-before" "$frag" && ok "a missing field leaves the rendered rules in place" || ko "a missing field changed the fragment"
+printf '%s\n' '{"autoMode":{"environment":["set by hand"]}}' >"$sandbox/live.json"
+printf '%s\n' '{}' >"$sandbox/tracked.json"
+"$repo/scripts/claude-settings-merge.sh" "$sandbox/live.json" "$sandbox/tracked.json" "$frag" >"$sandbox/merge.log" 2>&1 || true
+[ "$(jq -cS '{autoMode, permissions}' "$sandbox/live.json")" = "{\"autoMode\":{\"environment\":[\"set by hand\"]},\"permissions\":{\"allow\":$allow}}" ] \
+  && ok "the next merge keeps the live list and the work rules" || ko "the merge after a missing field ($(cat "$sandbox/merge.log" "$sandbox/live.json"))"
+printf 'claude_automode_environment=%s\n' "$environment" | to_item "$OP_STUB_WORK_ITEM"
+run --work-account "$frag_tpl" work-item "$frag"
+expect_failed "a work item without the allow field" "the item has no field claude_permissions_allow"
 unset DOTFILES_OP_WORK_ACCOUNT DOTFILES_OP_WORK_VAULT DOTFILES_OP_WORK_ITEM
 
 echo

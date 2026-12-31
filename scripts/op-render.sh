@@ -458,20 +458,23 @@ case "$rule" in
     # The same shape scripts/claude-settings-merge.sh accepts, checked here too
     # so a bad item fails at its render rather than at the next merge.
     errors="$(jq -r '
+      def lists($k; $allowed; $what):
+        if has($k) then .[$k] else {} end
+        | if type != "object" then "\($k): must be an object"
+          else
+            ((keys - $allowed)[] | "\($k).\(.): only \($allowed | join(" and ")) may be set"),
+            (to_entries[] | .key as $l | .value
+             | if type != "array" then "\($k).\($l): must be a list of \($what)"
+               else to_entries[]
+                 | select((.value | type) != "string" or (.value | test("\\S") | not))
+                 | "\($k).\($l)[\(.key)]: must be a non-empty string"
+               end)
+          end;
       if type != "object" then "is not a JSON object"
       else
-        ((keys - ["permissions"])[] | "unknown top-level field \(.)"),
-        (if has("permissions") then .permissions else {} end
-         | if type != "object" then "permissions: must be an object"
-           else
-             ((keys - ["allow", "deny"])[] | "permissions.\(.): only allow and deny may be set"),
-             (to_entries[] | .key as $k | .value
-              | if type != "array" then "permissions.\($k): must be a list of rules"
-                else to_entries[]
-                  | select((.value | type) != "string" or (.value | test("\\S") | not))
-                  | "permissions.\($k)[\(.key)]: must be a non-empty string"
-                end)
-           end)
+        ((keys - ["permissions", "autoMode"])[] | "unknown top-level field \(.)"),
+        lists("permissions"; ["allow", "deny"]; "rules"),
+        lists("autoMode"; ["environment"]; "strings")
       end' "$work/rendered")" || fail "could not apply the settings fragment rule"
     ;;
   planwright-overlay)

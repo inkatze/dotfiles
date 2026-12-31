@@ -143,15 +143,29 @@ host with no `op-work-item` fails the play rather than render the shared
 item's programs. Create that item, with the same `flight_pr_hosts` and
 `mission_control` fields, before the host's first run after joining the list.
 
-`claude-settings-work.json` holds permission rules only work machines carry
-(read-only work MCP tools, say), which must not reach the tracked
-`settings.json`. `op-render.sh --work-account` renders it from the
-`claude_permissions_allow` field (a JSON list of rules) of the item
-`op-work-item` names. A host with no `op-work-item` file skips the render; the
-field may be empty, but an item without it fails the play, so add it to the
-item before the host's next run. `scripts/claude-settings-merge.sh` unions the
-fragment's `permissions.allow` and `permissions.deny` into the live settings
-and refuses a fragment carrying any other key. The union only adds: a rule
+`claude-settings-work.json` holds the Claude settings only work machines carry,
+which must not reach the tracked `settings.json`: permission rules (read-only
+work MCP tools, say) and auto mode's `autoMode.environment` list.
+`op-render.sh --work-account` renders it from two fields of the item
+`op-work-item` names, `claude_permissions_allow` (a JSON list of rules) and
+`claude_automode_environment` (a JSON list of strings). A host with no
+`op-work-item` file skips the render. Either field may be empty, but an item
+without one of them fails the play, naming the field. That failed run changes
+neither the rendered fragment nor the live settings that came from it, but
+nothing new in the item lands, and a fresh machine gets no fragment at all, so
+add a new field to the item before the host's next run.
+`scripts/claude-settings-merge.sh` applies the fragment to the live settings
+and refuses one carrying anything but `permissions.allow`, `permissions.deny`
+and `autoMode.environment`, so it cannot loosen auto mode through another key.
+
+The environment list replaces the live one on every run, so change it in the
+field, not in `~/.claude/settings.json`; the other `autoMode` keys there are
+left alone. An empty field or an empty list (`[]`) changes nothing, as with the
+rules, so a slip in the item never clears a working list; to drop the list,
+empty the field, run the playbook, then delete it from the live file by hand.
+Any other value, blank text included, fails the render with a message.
+
+The permission rules are unioned. The union only adds: a rule
 removed from the field (or from the tracked file) stays in each live
 `~/.claude/settings.json` until deleted there by hand, which is how a revoked
 rule is withdrawn. A rule added by hand on a work machine is kept by the merge

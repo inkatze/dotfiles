@@ -314,6 +314,82 @@ else
     fail refuses-non-object "a non-object settings file was accepted or misreported"
 fi
 
+# 21. the fragment's autoMode.environment replaces the live list, and every
+#     other key under the live autoMode stays; a rerun is a no-op
+AUTO_LIVE='{"autoMode":{"environment":["old entry"],"allow":["kept allow"],"soft_deny":["kept soft deny"]}}'
+AUTO_FRAG='{"permissions":{"allow":["mcp__work__read"]},"autoMode":{"environment":["first entry","second entry"]}}'
+printf '%s\n' "$AUTO_LIVE" >"$work/live.json"
+printf '%s\n' '{}' >"$work/managed.json"
+printf '%s\n' "$AUTO_FRAG" >"$work/fragment.json"
+"$merge" "$work/live.json" "$work/managed.json" "$work/fragment.json" >/dev/null 2>&1
+got=$(jq -cS '{autoMode, permissions}' "$work/live.json")
+again=$("$merge" "$work/live.json" "$work/managed.json" "$work/fragment.json" 2>&1)
+want='{"autoMode":{"allow":["kept allow"],"environment":["first entry","second entry"],"soft_deny":["kept soft deny"]},"permissions":{"allow":["mcp__work__read"]}}'
+if [ "$got" = "$want" ] && [ "$again" = OK ]; then
+    ok automode-environment-replaced "the fragment's list landed, the other autoMode keys stayed, re-run OK"
+else
+    fail automode-environment-replaced "got $got, re-run: $again"
+fi
+
+# 22. a fresh live file with no autoMode gets one holding only the list
+printf '%s\n' '{}' >"$work/live.json"
+"$merge" "$work/live.json" "$work/managed.json" "$work/fragment.json" >/dev/null 2>&1
+got=$(jq -c '.autoMode' "$work/live.json")
+if [ "$got" = '{"environment":["first entry","second entry"]}' ]; then
+    ok automode-created "an absent autoMode is created with the list alone"
+else
+    fail automode-created "got $got"
+fi
+
+# 23. once the list has landed, a fragment without it, with an empty one, or no
+#     fragment at all leaves the live autoMode as it is
+okc=1
+for body in absent '' '{}' '{"permissions":{"allow":["mcp__work__read"]}}' '{"autoMode":{}}' '{"autoMode":{"environment":[]}}'; do
+    printf '%s\n' "$AUTO_LIVE" >"$work/live.json"
+    printf '%s\n' "$AUTO_FRAG" >"$work/fragment.json"
+    "$merge" "$work/live.json" "$work/managed.json" "$work/fragment.json" >/dev/null 2>&1
+    if [ "$body" = absent ]; then rm "$work/fragment.json"; else printf '%s' "$body" >"$work/fragment.json"; fi
+    rc=0
+    "$merge" "$work/live.json" "$work/managed.json" "$work/fragment.json" >/dev/null 2>&1 || rc=$?
+    got=$(jq -cS '.autoMode' "$work/live.json")
+    if [ "$rc" -ne 0 ] || [ "$got" != '{"allow":["kept allow"],"environment":["first entry","second entry"],"soft_deny":["kept soft deny"]}' ]; then
+        okc=0
+        echo "  rc=$rc, autoMode is $got after: '$body'"
+    fi
+done
+if [ "$okc" -eq 1 ]; then
+    ok automode-kept "no fragment, no key and an empty list all leave the live autoMode alone"
+else
+    fail automode-kept "a fragment without a list changed the live autoMode or was refused"
+fi
+
+# 24. any other autoMode key, and a list that is not one of non-blank strings,
+#     is refused with exit 4 naming what the fragment may hold, live untouched
+printf '%s\n' "$AUTO_LIVE" >"$work/live.json"
+before=$(cat "$work/live.json")
+okc=1
+for body in '{"autoMode":{"allow":["x"]}}' '{"autoMode":{"soft_deny":[]}}' \
+    '{"autoMode":{"environment":["a"],"allow":["x"]}}' '{"autoMode":{"environment":["a"],"soft_deny":["x"]}}' \
+    '{"autoMode":{"environment":["a"],"other":1}}' '{"autoMode":{"environment":["a"]},"hooks":{}}' \
+    '{"autoMode":null}' '{"autoMode":false}' '{"autoMode":["a"]}' '{"autoMode":"x"}' \
+    '{"autoMode":{"environment":null}}' '{"autoMode":{"environment":false}}' '{"autoMode":{"environment":"a"}}' \
+    '{"autoMode":{"environment":{"a":"b"}}}' '{"autoMode":{"environment":[1]}}' '{"autoMode":{"environment":["a",""]}}' \
+    '{"autoMode":{"environment":["  "]}}' '{"autoMode":{"environment":[["a"]]}}' \
+    '{"permissions":{"allow":["a"],"environment":["b"]}}'; do
+    printf '%s\n' "$body" >"$work/fragment.json"
+    rc=0
+    out=$("$merge" "$work/live.json" "$work/managed.json" "$work/fragment.json" 2>&1) || rc=$?
+    if [ "$rc" -ne 4 ] || [ "$before" != "$(cat "$work/live.json")" ] || [[ "$out" != *"autoMode.environment"* ]]; then
+        okc=0
+        echo "  wrong outcome (rc=$rc, $out) for: $body"
+    fi
+done
+if [ "$okc" -eq 1 ]; then
+    ok automode-refusals "every other autoMode key and every malformed list exits 4, live untouched"
+else
+    fail automode-refusals "a fragment that could loosen auto mode was accepted or misreported"
+fi
+
 if [ "$fails" -ne 0 ]; then
     printf 'claude-settings-merge-test: %d assertion(s) failed\n' "$fails"
     exit 1

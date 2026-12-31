@@ -14,14 +14,20 @@
 #
 # permissions.allow and permissions.deny are a union, not a replacement: the
 # tracked rules first, then the optional fragment's (a machine-local file
-# holding only those two lists, rendered from 1Password for rules that must not
-# be committed), then any the live file alone carries, each rule once. So a rule
-# Claude Code or a person added survives, and a rule dropped from the tracked
-# file or the fragment stays in a live one until deleted there by hand.
+# rendered from 1Password for settings that must not be committed), then any the
+# live file alone carries, each rule once. So a rule Claude Code or a person
+# added survives, and a rule dropped from the tracked file or the fragment stays
+# in a live one until deleted there by hand.
 #
-# A missing, empty or whitespace-only fragment adds nothing; anything else that
-# is not a valid fragment (a dangling symlink included) is refused, so remove it
-# and rerun the playbook to render it afresh.
+# autoMode.environment is a replacement: the fragment's list becomes the live
+# one, and every other key under the live autoMode stays. A fragment without the
+# list, or with an empty one, leaves the live autoMode alone, so no fragment can
+# clear it; to drop the list, delete it from the live file by hand.
+#
+# The fragment holds only those three lists, of non-blank strings. A missing,
+# empty or whitespace-only fragment adds nothing; anything else that is not a
+# valid fragment (a dangling symlink included) is refused, so remove it and
+# rerun the playbook to render it afresh.
 #
 # Prints OK, or CHANGED after writing.
 # Usage: claude-settings-merge.sh <live> <tracked> [<fragment>]
@@ -43,14 +49,17 @@ if [ -n "$fragment" ] && { [ -e "$fragment" ] || [ -L "$fragment" ]; }; then
     # Read once, so what is validated is what is used.
     frag_raw=$(cat -- "$fragment") || { echo "FAILED: settings fragment is unreadable: $fragment" >&2; exit 4; }
     if [[ "$frag_raw" =~ [^[:space:]] ]]; then
-        # Checked here because the fragment may only add rules: any other key in
-        # it would otherwise override a tracked or app-owned setting unseen.
+        # Checked here because any other key would override a tracked or
+        # app-owned setting unseen: autoMode.allow or autoMode.soft_deny, say,
+        # could loosen auto mode.
         printf '%s' "$frag_raw" | jq -e -s '
-          length == 1 and (.[0] | type == "object" and (keys - ["permissions"] == [])
-          and ((if has("permissions") then .permissions else {} end) | type == "object" and (keys - ["allow", "deny"] == [])
-               and all(.[]; type == "array" and all(.[]; type == "string" and test("\\S")))))
+          def lists($k; $allowed):
+            (if has($k) then .[$k] else {} end) | type == "object" and (keys - $allowed == [])
+            and all(.[]; type == "array" and all(.[]; type == "string" and test("\\S")));
+          length == 1 and (.[0] | type == "object" and (keys - ["permissions", "autoMode"] == [])
+          and lists("permissions"; ["allow", "deny"]) and lists("autoMode"; ["environment"]))
         ' >/dev/null 2>&1 \
-            || { echo "FAILED: settings fragment must hold only permissions.allow and permissions.deny string lists: $fragment" >&2; exit 4; }
+            || { echo "FAILED: settings fragment must hold only permissions.allow, permissions.deny and autoMode.environment, each a list of non-blank strings: $fragment" >&2; exit 4; }
         frag_json=$(printf '%s' "$frag_raw" | jq -c .)
     fi
 fi
@@ -101,6 +110,8 @@ updated=$(jq -n --slurpfile l "$live" --slurpfile m "$managed" --slurpfile f "$f
   | reduce ("allow", "deny") as $k (.;
       (rules($mgd; $k) + rules($f[0]; $k) + rules($live; $k) | expand_home) as $all
       | if ($all | length) > 0 then .permissions[$k] = ($all | union_rules) else . end)
+  | ($f[0].autoMode.environment // []) as $environment
+  | if ($environment | length) > 0 then .autoMode.environment = $environment else . end
 ')
 
 if [ "$(cat "$live")" = "$updated" ]; then
