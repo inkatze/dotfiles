@@ -317,7 +317,7 @@ fi
 # 21. the fragment's autoMode.environment replaces the live list verbatim, and
 #     every other live key stays, under autoMode and beside it; a rerun is a no-op
 AUTO_LIVE='{"theme":"dark","autoMode":{"environment":["old entry"],"allow":["kept allow"],"soft_deny":["kept soft deny"]},"hooks":{"Stop":[{"hooks":[{"type":"command","command":"/opt/vendor/agent hook"}]}]}}'
-AUTO_LIST='["second entry","first $HOME/entry \"quoted\"","second entry"]'
+AUTO_LIST='["second entry","Bash($HOME/entry:*) \"quoted\"","second entry"]'
 AUTO_FRAG="{\"permissions\":{\"allow\":[\"mcp__work__read\"]},\"autoMode\":{\"environment\":$AUTO_LIST}}"
 printf '%s\n' "$AUTO_LIVE" >"$work/live.json"
 printf '%s\n' '{}' >"$work/managed.json"
@@ -333,27 +333,31 @@ else
 fi
 cp "$work/live.json" "$work/landed.json"
 
-# 22. a fresh live file with no autoMode gets one holding only the list
-printf '%s\n' '{}' >"$work/live.json"
-"$merge" "$work/live.json" "$work/managed.json" "$work/fragment.json" >/dev/null 2>&1
-got=$(jq -c '.autoMode' "$work/live.json")
-if [ "$got" = "{\"environment\":$AUTO_LIST}" ]; then
-    ok automode-created "an absent autoMode is created with the list alone"
+# 22. a live file whose autoMode is absent or null gets one holding only the list
+okc=1
+for body in '{}' '{"autoMode":null}'; do
+    printf '%s\n' "$body" >"$work/live.json"
+    "$merge" "$work/live.json" "$work/managed.json" "$work/fragment.json" >/dev/null 2>&1
+    got=$(jq -c '.autoMode' "$work/live.json")
+    [ "$got" = "{\"environment\":$AUTO_LIST}" ] || { okc=0; echo "  got $got for live: $body"; }
+done
+if [ "$okc" -eq 1 ]; then
+    ok automode-created "an absent or null autoMode is created with the list alone"
 else
-    fail automode-created "got $got"
+    fail automode-created "the list did not land in a live file without an autoMode"
 fi
 
 # 23. a fragment without the list, with an empty one, or no fragment at all
 #     leaves the live autoMode as it is: the landed list, one with no list, none
 okc=1
 for start in "$(cat "$work/landed.json")" '{"autoMode":{"allow":["kept allow"]}}' '{}'; do
-    before=$(jq -cS '.autoMode' <<<"$start")
+    before=$(jq -cS 'has("autoMode"), .autoMode' <<<"$start")
     for body in absent '' '{"permissions":{"allow":["mcp__work__read"]}}' '{"autoMode":{}}' '{"autoMode":{"environment":[]}}'; do
         printf '%s\n' "$start" >"$work/live.json"
         if [ "$body" = absent ]; then rm -f "$work/fragment.json"; else printf '%s' "$body" >"$work/fragment.json"; fi
         rc=0
         "$merge" "$work/live.json" "$work/managed.json" "$work/fragment.json" >/dev/null 2>&1 || rc=$?
-        got=$(jq -cS '.autoMode' "$work/live.json")
+        got=$(jq -cS 'has("autoMode"), .autoMode' "$work/live.json")
         if [ "$rc" -ne 0 ] || [ "$got" != "$before" ]; then
             okc=0
             echo "  rc=$rc, autoMode went from $before to $got after: '$body'"
