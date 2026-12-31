@@ -66,7 +66,8 @@ brew "terminal-notifier"
 
 # Databases
 brew "mariadb@10.6"
-brew "mysql@8.0"
+# Shares file names with mariadb@10.6; linking both fails the whole `brew bundle`.
+brew "mysql@8.0", link: false
 brew "postgresql@18"
 
 # AI tools (panel review / pairing backends)
