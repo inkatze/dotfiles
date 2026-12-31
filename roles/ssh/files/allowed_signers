@@ -20,6 +20,9 @@ jd@inkatze.com ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAACAQDIPhdB4wgtCiFle6S9MCTy+T+zR
 # server (the Linux host)
 jd@inkatze.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBMjfsL7zpAkA78PYllq8F5c21x6SMhzV58OPnGRVqh1
 
+# offload (the Mac's fleet account)
+jd@inkatze.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIK1bSz0LUxfIdPX6FbVahnzCHtGU1P11E2Y4/89/8MSk
+
 # work
 jd@inkatze.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGKeBHalUmuogZUtug094/9+jGeJXAj4bwtk3/7P32wv
 
