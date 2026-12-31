@@ -143,19 +143,41 @@ host with no `op-work-item` fails the play rather than render the shared
 item's programs. Create that item, with the same `flight_pr_hosts` and
 `mission_control` fields, before the host's first run after joining the list.
 
-`claude-settings-work.json` holds permission rules only work machines carry
-(read-only work MCP tools, say), which must not reach the tracked
-`settings.json`. `op-render.sh --work-account` renders it from the
-`claude_permissions_allow` field (a JSON list of rules) of the item
-`op-work-item` names. A host with no `op-work-item` file skips the render; the
-field may be empty, but an item without it fails the play, so add it to the
-item before the host's next run. `scripts/claude-settings-merge.sh` unions the
-fragment's `permissions.allow` and `permissions.deny` into the live settings
-and refuses a fragment carrying any other key. The union only adds: a rule
-removed from the field (or from the tracked file) stays in each live
-`~/.claude/settings.json` until deleted there by hand, which is how a revoked
-rule is withdrawn. A rule added by hand on a work machine is kept by the merge
-there, but belongs in the field too, or a fresh machine never gets it.
+`claude-settings-work.json` holds the Claude settings only work machines carry,
+which must not reach the tracked `settings.json`: permission rules (read-only
+work MCP tools, say) and auto mode's `autoMode.environment` list.
+`op-render.sh --work-account` renders it from these fields of the item
+`op-work-item` names: `claude_permissions_allow` (a JSON list of rules) and
+`claude_automode_environment` (a JSON list of strings, in which the literal
+entry `"$defaults"` keeps Claude Code's
+[built-in entries](https://code.claude.com/docs/en/auto-mode-config) beside
+yours). `scripts/claude-settings-merge.sh` applies the fragment to the live
+settings and refuses one carrying anything but `permissions.allow`,
+`permissions.deny` and `autoMode.environment`.
+
+A field may be empty, but an item without one of them fails the play, naming
+the field. The fragment then stays as it was and the merge keeps applying it,
+but no change to either field lands, and a fresh machine gets no fragment at
+all. So give the item both fields before the host's next run. A host with no
+`op-work-item` file skips the render, though a fragment already there keeps
+applying until deleted, and what it applied stays: on a host that stops being a
+work host, delete the fragment first, then its rules and the environment list
+from `~/.claude/settings.json` by hand. A checkout older than the environment list refuses a
+fragment that carries it, so delete the fragment before running one.
+
+The environment list replaces the live one on every run, so change it in the
+field, not in `~/.claude/settings.json`; the other `autoMode` keys there are
+left alone. An empty field or an empty list (`[]`) changes nothing, so a slip in
+the item never clears a working list; to withdraw your entries, set the field to
+`["$defaults"]`, which replaces them on the next run of each machine that renders it. Anything that
+is neither empty nor a JSON list of non-blank strings, blank text included,
+fails the render with a message.
+
+The permission rules are a union, which only adds: a rule removed from the
+field (or from the tracked file) stays in each live `~/.claude/settings.json`
+until deleted there by hand, which is how a revoked rule is withdrawn. A rule
+added by hand on a work machine is kept by the merge there, but belongs in the
+field too, or a fresh machine never gets it.
 
 `cubic-api-key` is synced by `scripts/op-key-sync.sh` from the `credential`
 field of the `dotfiles-cubic-api-key` item (category API Credential), through a
