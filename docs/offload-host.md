@@ -245,12 +245,12 @@ the credentials out of the runner's account, and register with a token fetched
 under a `gh` login elsewhere.
 
 Emptying the lists stops the play from adding a runner but does not remove one:
-a runner already on the Mac is stopped by hand (see Keeping it running, or, for
-one that a hand-set crontab line started, Existing runners). Its directory stays
-until deleted, and its registration until removed in the repository's Actions
-runner settings. The play still removes hand-set runner crontab lines (see
-Existing runners) and installs the runner scripts, since the Redis and
-PostgreSQL gates start through them.
+a runner already on the Mac is stopped by hand (see Keeping it running, which
+also covers one that a hand-set crontab line started). Its directory stays until
+deleted, and its registration until removed in the repository's Actions runner
+settings. The play still removes hand-set runner crontab lines (see Existing
+runners) and installs the runner scripts, since the Redis and PostgreSQL gates
+start through them.
 
 The rest of this section describes what the play does for a listed repository.
 It does so today, in the account that holds the key, so list none before that
