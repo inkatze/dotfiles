@@ -160,14 +160,16 @@ the field. The fragment then stays as it was and the merge keeps applying it,
 but no change to either field lands, and a fresh machine gets no fragment at
 all. So give the item both fields before the host's next run. A host with no
 `op-work-item` file skips the render, though a fragment already there keeps
-applying until deleted. A checkout older than the environment list refuses a
+applying until deleted, and what it applied stays: on a host that stops being a
+work host, delete the fragment first, then its rules and the environment list
+from `~/.claude/settings.json` by hand. A checkout older than the environment list refuses a
 fragment that carries it, so delete the fragment before running one.
 
 The environment list replaces the live one on every run, so change it in the
 field, not in `~/.claude/settings.json`; the other `autoMode` keys there are
 left alone. An empty field or an empty list (`[]`) changes nothing, so a slip in
 the item never clears a working list; to withdraw your entries, set the field to
-`["$defaults"]`, which replaces them on each machine's next run. Anything that
+`["$defaults"]`, which replaces them on the next run of each machine that renders it. Anything that
 is neither empty nor a JSON list of non-blank strings, blank text included,
 fails the render with a message.
 
