@@ -53,11 +53,11 @@ if [ -n "$fragment" ] && { [ -e "$fragment" ] || [ -L "$fragment" ]; }; then
         # app-owned setting unseen: autoMode.allow or autoMode.soft_deny, say,
         # could loosen auto mode.
         printf '%s' "$frag_raw" | jq -e -s '
-          def lists($k; $allowed):
+          def valid_lists($k; $allowed):
             (if has($k) then .[$k] else {} end) | type == "object" and (keys - $allowed == [])
             and all(.[]; type == "array" and all(.[]; type == "string" and test("\\S")));
           length == 1 and (.[0] | type == "object" and (keys - ["permissions", "autoMode"] == [])
-          and lists("permissions"; ["allow", "deny"]) and lists("autoMode"; ["environment"]))
+          and valid_lists("permissions"; ["allow", "deny"]) and valid_lists("autoMode"; ["environment"]))
         ' >/dev/null 2>&1 \
             || { echo "FAILED: settings fragment must hold only permissions.allow, permissions.deny and autoMode.environment, each a list of non-blank strings: $fragment" >&2; exit 4; }
         frag_json=$(printf '%s' "$frag_raw" | jq -c .)
@@ -72,6 +72,10 @@ frag_file=
 trap '[ -z "$frag_file" ] || rm -f "$frag_file"; [ -z "$tmp" ] || rm -f "$tmp"' EXIT
 frag_file=$(mktemp) || { echo "FAILED: could not create a temporary file" >&2; exit 5; }
 printf '%s\n' "$frag_json" >"$frag_file" || { echo "FAILED: could not write a temporary file: $frag_file" >&2; exit 5; }
+
+jq -e --slurpfile f "$frag_file" '
+  (($f[0].autoMode.environment // []) | length) == 0 or (.autoMode | type == "object" or type == "null")
+' "$live" >/dev/null || { echo "FAILED: autoMode in the live settings is not an object: $live" >&2; exit 2; }
 
 # $HOME is passed in to expand $HOME/ in permission rules, and because a hook
 # command may be recorded either as the literal "$HOME/..." the tracked file
