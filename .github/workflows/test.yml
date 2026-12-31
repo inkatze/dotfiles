@@ -30,9 +30,11 @@ jobs:
     # pull_request_target or workflow_run, and neither may ever select this
     # label. A main push that queues waits for the Mac, which gates no merge;
     # timeout-minutes bounds only the run, not that wait. The Mac route is also
-    # gated on the repository variable MAC_FLEET_ONLINE being exactly 'true':
-    # the operator sets it once the fleet runners show online in the repository
-    # settings; unset or any other value keeps main's lint on macos-latest.
+    # gated on the repository variable MAC_FLEET_ONLINE being exactly 'true'.
+    # Keep it unset: the Mac's work account must not have a runner
+    # (docs/offload-host.md, GitHub Actions runners), so the playbook sets none
+    # up, and with none there a job only queues until GitHub fails it. Unset or
+    # any other value keeps main's lint on macos-latest.
     runs-on: >-
       ${{ github.repository == 'inkatze/dotfiles'
       && github.event_name == 'push'
