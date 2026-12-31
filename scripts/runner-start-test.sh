@@ -266,7 +266,7 @@ if not units or "osx_runner_instances" not in str(units[0]):
     bad.append("runner instances do not come from osx_runner_instances")
 defaults = yaml.safe_load(open(f"{sys.argv[1]}/roles/osx/defaults/main.yml"))
 if defaults.get("osx_runner_repos") != [] or defaults.get("osx_runner_instances") != {}:
-    bad.append("the runner lists are not empty: the offload account may not have a runner (docs/offload-host.md)")
+    bad.append("the runner lists are not empty: the offload account must not have a runner (docs/offload-host.md)")
 import jinja2
 units_t = jinja2.Environment().from_string(units[0]["ansible.builtin.set_fact"]["osx_runner_units"])
 def slugs(repos, instances):

@@ -228,9 +228,9 @@ replaces it with a real file.
 already there must be stopped and unregistered by hand (below).
 
 The rule: **a macOS account that has a runner must hold no key, token or `gh`
-login of a macOS account that signs commits**, because a job can read whatever
-its account can. The work account signs commits, with a key the playbook creates
-in it. So `osx_runner_repos` and `osx_runner_instances` are empty, and
+login except the runner's own registration**, because a job can read whatever its
+account can. The work account signs commits, with a key the playbook creates in
+it. So `osx_runner_repos` and `osx_runner_instances` are empty, and
 `~/.config/dotfiles/runner-repos` must stay absent or empty too. planwright's
 and this repository's macOS jobs run on GitHub's own machines. Two repository
 variables would send them here instead: keep `MAC_FLEET_ONLINE` unset in this
@@ -238,11 +238,11 @@ repository, and `PLANWRIGHT_MAC_RUNNER` at anything but `self-hosted` in
 planwright.
 
 Bringing a runner back first needs a separate macOS account that meets the rule,
-and a role change: today the play creates the signing key, registers the runner
-and starts it, all in the one account it runs in. Registering uses that account's
-`gh` login (see Registration), which a job could read too. So the separate
-account needs a login made there, never the work account's, and the changed role
-must let you log out of it between registering the runner and starting it.
+and a role change: today the playbook puts the signing key, other credentials and
+the runners in the one account it runs in, and registers the runners with that
+account's `gh` login (see Registration). The changed role must keep the key and
+the credentials out of the runner's account, and register with a token fetched
+under a `gh` login elsewhere.
 
 Emptying the lists stops the play from adding a runner but does not remove one:
 a runner already on the Mac is stopped by hand (see Keeping it running, or, for
@@ -278,8 +278,9 @@ defaults; bump both together.
   remove its two `#Ansible: dotfiles runner` comments and the job under each from
   `crontab -e` (a job left behind starts it again), then kill the pid in
   `~/.cache/dotfiles-runner-<slug>.pid` and its gate (see Staying awake). A
-  listener that a hand-set crontab line started has no gate or pid file: once
-  the play has removed that line, stop it with the `pkill` under Existing runners.
+  listener that a hand-set crontab line started has no gate or pid file: stop it
+  with the `pkill` under Existing runners, and see that its line is gone from
+  `crontab -e`, or the next boot starts it again.
 - **Yielding.** `runner-gate.sh` starts the runner in `--once` mode, only while
   the keyboard and mouse have been still for `osx_runner_idle_seconds` and the
   one-minute load average is under `osx_runner_load_max` (default 6). Whichever
