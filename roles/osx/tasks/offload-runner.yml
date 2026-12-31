@@ -2,9 +2,10 @@
 
 # Self-hosted GitHub Actions runners for the listed repositories, all in the
 # work account's home and crontab: no sudo, no Homebrew, nothing of the owner's.
-# The list is empty while that account holds a signing key; the shared scripts
-# are installed anyway, for the Redis and PostgreSQL gates. runner-gate.sh holds
-# the yield-to-the-owner rule (docs/offload-host.md).
+# The list is empty because that account may not have a runner, by the rule in
+# docs/offload-host.md (GitHub Actions runners); the shared scripts are installed
+# anyway, for the Redis and PostgreSQL gates. runner-gate.sh holds the
+# yield-to-the-owner rule (same document).
 
 - name: Read the machine-local runner repository list
   ansible.builtin.slurp:

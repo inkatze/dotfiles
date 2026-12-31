@@ -224,25 +224,33 @@ replaces it with a real file.
 
 ## GitHub Actions runners
 
-**No repository has a runner here, and none may get one in this account.** A job
-can read whatever its account can, so a runner must not share an account with a
-signing key, and the playbook creates such a key in the work account.
-`osx_runner_repos` and `osx_runner_instances` are empty for that reason, and
+**The playbook sets up no runner here, and none may run in the work account.** One
+already there must be stopped and unregistered by hand (below).
+
+The rule: **a macOS account that has a runner must hold no key, token or `gh`
+login of a macOS account that signs commits**, because a job can read whatever
+its account can. The work account signs commits, with a key the playbook creates
+in it. So `osx_runner_repos` and `osx_runner_instances` are empty, and
 `~/.config/dotfiles/runner-repos` must stay absent or empty too. planwright's
 and this repository's macOS jobs run on GitHub's own machines. Two repository
-variables would send them here instead, to wait for a runner that is not
-there: keep `MAC_FLEET_ONLINE` unset in this repository, and
-`PLANWRIGHT_MAC_RUNNER` at anything but `self-hosted` in planwright. Bringing a
-runner back first needs an account of its own, with none of the work account's
-keys or tokens in it, and a role change: the play sets up the runners and creates the signing key in the same
-account, whichever one that is.
+variables would send them here instead: keep `MAC_FLEET_ONLINE` unset in this
+repository, and `PLANWRIGHT_MAC_RUNNER` at anything but `self-hosted` in
+planwright.
+
+Bringing a runner back first needs a separate macOS account that meets the rule,
+and a role change: today the play creates the signing key, registers the runner
+and starts it, all in the one account it runs in. Registering uses that account's
+`gh` login (see Registration), which a job could read too. So the separate
+account needs a login made there, never the work account's, and the changed role
+must let you log out of it between registering the runner and starting it.
 
 Emptying the lists stops the play from adding a runner but does not remove one:
-a runner already on the Mac is stopped by hand (see Keeping it running). Its
-directory stays until deleted, and its registration until removed in the
-repository's Actions runner settings. The play still removes hand-set runner
-crontab lines (see Existing runners) and installs the runner scripts, since the
-Redis and PostgreSQL gates start through them.
+a runner already on the Mac is stopped by hand (see Keeping it running, or, for
+one that a hand-set crontab line started, Existing runners). Its directory stays
+until deleted, and its registration until removed in the repository's Actions
+runner settings. The play still removes hand-set runner crontab lines (see
+Existing runners) and installs the runner scripts, since the Redis and
+PostgreSQL gates start through them.
 
 The rest of this section describes what the play does for a listed repository.
 It does so today, in the account that holds the key, so list none before that
@@ -269,7 +277,9 @@ defaults; bump both together.
   crontab lines carry no `%`, which cron reads as a newline. To stop a runner,
   remove its two `#Ansible: dotfiles runner` comments and the job under each from
   `crontab -e` (a job left behind starts it again), then kill the pid in
-  `~/.cache/dotfiles-runner-<slug>.pid` and its gate (see Staying awake).
+  `~/.cache/dotfiles-runner-<slug>.pid` and its gate (see Staying awake). A
+  listener that a hand-set crontab line started has no gate or pid file: once
+  the play has removed that line, stop it with the `pkill` under Existing runners.
 - **Yielding.** `runner-gate.sh` starts the runner in `--once` mode, only while
   the keyboard and mouse have been still for `osx_runner_idle_seconds` and the
   one-minute load average is under `osx_runner_load_max` (default 6). Whichever
