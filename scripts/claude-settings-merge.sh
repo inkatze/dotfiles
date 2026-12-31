@@ -22,9 +22,10 @@
 # autoMode.environment is a replacement: the fragment's list becomes the live
 # one, and every other key under the live autoMode stays. A fragment without the
 # list, or with an empty one, leaves the live autoMode alone, so no fragment can
-# clear it; to drop the list, delete it from the live file by hand.
+# clear it. While the fragment holds a list, deleting the live one only brings it
+# back on the next run.
 #
-# The fragment holds only those three lists, of non-blank strings. A missing,
+# The fragment holds only the lists named above, of non-blank strings. A missing,
 # empty or whitespace-only fragment adds nothing; anything else that is not a
 # valid fragment (a dangling symlink included) is refused, so remove it and
 # rerun the playbook to render it afresh.
@@ -49,9 +50,10 @@ if [ -n "$fragment" ] && { [ -e "$fragment" ] || [ -L "$fragment" ]; }; then
     # Read once, so what is validated is what is used.
     frag_raw=$(cat -- "$fragment") || { echo "FAILED: settings fragment is unreadable: $fragment" >&2; exit 4; }
     if [[ "$frag_raw" =~ [^[:space:]] ]]; then
-        # Checked here because any other key would override a tracked or
-        # app-owned setting unseen: autoMode.allow or autoMode.soft_deny, say,
-        # could loosen auto mode.
+        # The merge below reads only these lists, so any other key would be
+        # ignored unseen. Refusing it also keeps autoMode.allow or
+        # autoMode.soft_deny, which could loosen auto mode, out if the merge
+        # ever reads more.
         printf '%s' "$frag_raw" | jq -e -s '
           def valid_lists($k; $allowed):
             (if has($k) then .[$k] else {} end) | type == "object" and (keys - $allowed == [])

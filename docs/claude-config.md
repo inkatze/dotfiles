@@ -53,7 +53,8 @@ hook-array semantics. `permissions.allow` and `permissions.deny` are a union
 of the tracked rules, the machine-local work fragment
 ([machine-local-files.md](machine-local-files.md)) and the live file's own, so
 a rule removed from the tracked file stays in each live
-`~/.claude/settings.json` until you delete it there by hand.
+`~/.claude/settings.json` until you delete it there by hand. The fragment's
+`autoMode.environment` list, when it has one, replaces the live list instead.
 
 The cost is that a key set by hand on one machine, or persisted there by the
 app when you toggle something, works on that machine and is invisible to
